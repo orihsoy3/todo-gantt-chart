@@ -1,5 +1,15 @@
 "use client";
 
+import {
+  closestCenter,
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 import type { TagColor } from "@/lib/colors";
 import { LABEL_WIDTH_PX, ROW_HEIGHT_PX, SLOT_WIDTH_PX } from "@/lib/layout";
@@ -22,14 +32,28 @@ type GanttBoardProps = {
   getTagColor: (tag: string) => TagColor;
   onToggleSlot: (todoId: string, slotStartIso: string) => void;
   onComplete: (todoId: string) => void;
+  onReorder: (newOrder: Todo[]) => void;
 };
 
 export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function GanttBoard(
-  { todos, timeline, slots, now, currentIndex, getTagColor, onToggleSlot, onComplete },
+  { todos, timeline, slots, now, currentIndex, getTagColor, onToggleSlot, onComplete, onReorder },
   ref,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const usedTags = useMemo(() => getUsedTags(todos), [todos]);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = todos.findIndex((todo) => todo.id === active.id);
+    const newIndex = todos.findIndex((todo) => todo.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+    onReorder(arrayMove(todos, oldIndex, newIndex));
+  };
 
   useImperativeHandle(ref, () => ({
     scrollToNow: () => {
@@ -81,21 +105,28 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
             ))}
           </div>
 
-          {/* ToDo行 */}
+          {/* ToDo行(ドラッグで並べ替え可能) */}
           <div className="relative">
-            {todos.map((todo) => (
-              <TodoRow
-                key={todo.id}
-                todo={todo}
-                timeline={timeline}
-                slots={slots}
-                now={now}
-                currentIndex={currentIndex}
-                getTagColor={getTagColor}
-                onToggleSlot={onToggleSlot}
-                onComplete={onComplete}
-              />
-            ))}
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext
+                items={todos.map((todo) => todo.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {todos.map((todo) => (
+                  <TodoRow
+                    key={todo.id}
+                    todo={todo}
+                    timeline={timeline}
+                    slots={slots}
+                    now={now}
+                    currentIndex={currentIndex}
+                    getTagColor={getTagColor}
+                    onToggleSlot={onToggleSlot}
+                    onComplete={onComplete}
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
             {/* 現在時刻の線 */}
             <div
               className="pointer-events-none absolute top-0 bottom-0 z-10 border-l-2 border-dashed border-sky-400"

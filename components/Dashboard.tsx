@@ -135,6 +135,13 @@ export function Dashboard() {
     });
   }, []);
 
+  const handleReorderActiveTodos = useCallback((newActiveOrder: Todo[]) => {
+    setTodos((prev) => {
+      let i = 0;
+      return prev.map((todo) => (todo.completedAt === null ? newActiveOrder[i++] : todo));
+    });
+  }, []);
+
   if (!now) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
@@ -149,7 +156,6 @@ export function Dashboard() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
       <Header now={now} onScrollToNow={() => boardRef.current?.scrollToNow()} />
-      <AddTodoForm existingTags={existingTags} onAdd={handleAddTodo} />
       <NowPanel items={nowItems} getTagColor={getTagColor} onComplete={handleComplete} />
       <GanttBoard
         ref={boardRef}
@@ -161,7 +167,9 @@ export function Dashboard() {
         getTagColor={getTagColor}
         onToggleSlot={handleToggleSlot}
         onComplete={handleComplete}
+        onReorder={handleReorderActiveTodos}
       />
+      <AddTodoForm existingTags={existingTags} onAdd={handleAddTodo} />
       {pendingUndo && <UndoToast title={pendingUndo.title} onUndo={handleUndo} />}
     </div>
   );
