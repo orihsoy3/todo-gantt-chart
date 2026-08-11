@@ -4,7 +4,7 @@ overview: 手書きのToDoガントチャートを、Next.js + Tailwind CSS + Su
 todos:
   - id: scaffold-project
     content: Next.js(TypeScript, App Router) + Tailwind CSSの雛形を作成し、ダークテーマの基本スタイルを設定する
-    status: pending
+    status: done
   - id: supabase-setup
     content: Supabaseプロジェクトを作成し、todos(completed_at含む)/time_slotsテーブル・インデックス・RLSポリシー・環境変数を設定する。スキーマはSupabase CLIのmigrationとしてリポジトリにコミットする
     status: pending
@@ -15,23 +15,26 @@ todos:
     content: タイムゾーンをAsia/Tokyoに固定したタイムライン計算ユーティリティ(96スロット生成、現在スロット判定、過ぎたスロット判定)を実装し、日付境界のユニットテストを書く
     status: pending
   - id: api-routes
-    content: todos/time_slotsのCRUDをNext.jsのRoute Handlerとして実装し、サーバー側でCookieを検証してからSupabase(service role)を操作する構成にする(Realtime購読のみanon keyでブラウザから直接行う)
+    content: todos/time_slotsのCRUD(並べ替え結果の`sort_order`更新を含む)をNext.jsのRoute Handlerとして実装し、サーバー側でCookieを検証してからSupabase(service role)を操作する構成にする(Realtime購読のみanon keyでブラウザから直接行う)
     status: pending
   - id: gantt-board
-    content: GanttBoardの基本グリッド(sticky header/column、横スクロール)を実装したのち、現在時刻への自動スクロールと「現在時刻に戻る」ボタンを別タスクとして仕上げる
-    status: pending
+    content: GanttBoardの基本グリッド(sticky header/column、横スクロール)、現在時刻への自動スクロールと「現在時刻に戻る」ボタンを実装する
+    status: done
   - id: todo-row-slot-toggle
     content: TodoRow/SlotCellのクリックON/OFFトグル、タグの固定パレットからの色分け表示、過ぎたスロットの警告表示(背景色+枠線パターンなど色以外の視覚属性も併用)を実装する
-    status: pending
+    status: done
+  - id: todo-reorder
+    content: GanttBoard上のToDo行を`@dnd-kit`でドラッグ&ドロップ並べ替えできるようにする(UI側はPhase1で実装済み)。永続化のため`todos`テーブルに並び順カラム(`sort_order`)を追加し、並べ替え時にRoute Handler経由で更新する
+    status: in_progress
   - id: add-todo-form
-    content: タイトル+タグ入力フォーム(既存タグのサジェスト付き)を実装する
-    status: pending
+    content: タイトル+タグ入力フォーム(既存タグのサジェスト付き)を、タイムラインの下部に配置して実装する(新規追加時にタイムライン内へ行が足されていく流れと自然につながるようレイアウトを決定)
+    status: done
   - id: now-panel
     content: 現在スロットのToDo一覧+直接完了操作ができるNowPanelを実装する(PC/モバイルで表示項目を統一、0件時の空状態ガイダンスを含む)
-    status: pending
+    status: done
   - id: complete-undo
     content: 完了操作(`completed_at`更新による論理削除、チェックボックスとは視覚的に区別したUI)とUndoトースト(7〜10秒程度)機能を実装する
-    status: pending
+    status: in_progress
   - id: realtime-sync
     content: データ取得・Realtime購読・楽観的更新を`useTodos`カスタムフックに一元化し、Supabase Realtime購読によるデバイス間の即時データ同期と、タブのフォーカス/可視化復帰時の再フェッチフォールバックを実装する
     status: pending
@@ -48,6 +51,8 @@ isProject: false
 # ToDoガントチャートアプリ 実装計画
 
 > この計画は、UI/UXデザイナー視点とエンジニア視点のレビューを踏まえた修正版です。主な変更点は「完了操作の論理削除(soft delete)化」「書き込みをRoute Handler経由にしてパスコートゲートを実効化」「タイムゾーン/深夜ロールオーバー処理の明確化」「警告色とタグ色の衝突回避」「96スロットのナビゲーション支援」です。
+>
+> 追記: Phase1(画面土台)の実機確認フィードバックを踏まえ、AddTodoFormをタイムライン下部へ配置し、ToDo行を`@dnd-kit`でドラッグ&ドロップ並べ替えできるようにする変更を追加しました(`todos`テーブルへの`sort_order`列追加が必要)。
 
 ## 全体アーキテクチャ
 
@@ -62,7 +67,7 @@ flowchart LR
     Browser -->|"Realtime購読(anon key, 読み取りのみ)"| Supabase
 ```
 
-- **フロントエンド**: Next.js (App Router) + TypeScript + Tailwind CSS、ダークモード基調+アクセントカラーのSaaS風デザイン
+- **フロントエンド**: Next.js (App Router) + TypeScript + Tailwind CSS、ダークモード基調+アクセントカラーのSaaS風デザイン。ToDo行の並べ替えUIには`@dnd-kit`(core/sortable/utilities)を使用し、マウス・タッチ双方に対応する
 - **データ**: Supabase (PostgreSQL) にToDoと時間スロットを保存、Supabase Realtimeでデバイス間の即時反映
 - **アクセス制御**: 固定パスコードによるゲート(Supabase Authは使わない)。ログイン成功時にHMAC署名付きCookie(`httpOnly`/`secure`/`sameSite=strict`)を発行し、以降はNext.js middlewareでCookieを検証。**書き込み系操作(insert/update/delete)は必ずRoute Handlerを経由し、サーバー側で再度Cookieを検証してからSupabaseを操作する**(ブラウザからのanon key直書き込みは行わない)。Realtime購読(読み取り専用)のみブラウザから直接anon keyで行う
 - **デプロイ**: Vercelにホスティングし、1つのURLをPC/スマホ/タブレットからブックマークして使う。Supabase無料プランは一定期間アクセスが無いと自動一時停止するため、READMEにその旨を明記する(必要なら軽量なヘルスチェックpingの追加を検討)
@@ -75,6 +80,8 @@ flowchart LR
   - `tags` text[] default `{}`
   - `completed_at` timestamptz null — 完了は論理削除(このカラムを更新するだけ)。一覧表示は`completed_at is null`でフィルタし、Undoは`null`に戻すだけで済む
   - `created_at` timestamptz default now()
+  - `sort_order` double precision not null — GanttBoard上でのドラッグ&ドロップ並べ替え結果を保持する。新規作成時は採番(既存の最大値+1)し、並べ替え時は移動先の前後2件の中間値を採番することで、並べ替えのたびに全件を振り直さずに済むようにする
+  - `sort_order`に単独インデックスを追加(一覧表示時の並び替えクエリを高速化)
 - `time_slots`
   - `id` uuid (pk)
   - `todo_id` uuid references `todos(id)` on delete cascade
@@ -93,10 +100,10 @@ flowchart LR
 - `app/api/todos/route.ts`, `app/api/time-slots/route.ts`: todos/time_slotsのCRUDを行うRoute Handler。リクエストごとにCookieを検証してからservice roleでSupabaseを操作
 - `app/page.tsx`: メインダッシュボード(サーバーで初期データ取得)
 - `lib/hooks/useTodos.ts`: データ取得・Realtime購読・楽観的更新(失敗時ロールバック+トースト通知)を一元管理するカスタムフック。Realtime購読はこの1箇所のみに集約する
-- `components/GanttBoard.tsx`: 横スクロールコンテナ(sticky header行+sticky左列)+「現在時刻に戻る」ボタン。状態は`useTodos`から取得する表示側に徹する
+- `components/GanttBoard.tsx`: 横スクロールコンテナ(sticky header行+sticky左列)+「現在時刻に戻る」ボタン。`@dnd-kit`の`DndContext`/`SortableContext`でToDo行のドラッグ&ドロップ並べ替えを扱い、並べ替え確定時に新しい順序を`sort_order`更新としてRoute Handlerへ送る。状態は`useTodos`から取得する表示側に徹する
 - `components/NowPanel.tsx`: 現在のスロットに割り当てられた全ToDoを一覧表示し、直接完了操作可能。0件時は空状態ガイダンスを表示。PC/モバイルで表示項目(タイトル・タグ・終了時刻)を統一
-- `components/TodoRow.tsx` / `components/SlotCell.tsx`: 行ごとのToDo表示、30分スロットのクリックON/OFF、過ぎたスロットの警告表示(背景色+枠線パターン)
-- `components/AddTodoForm.tsx`: タイトル+タグ入力、既存タグのサジェスト、自由入力可。追加成功時は該当行をハイライトし現在時刻列付近まで自動スクロール
+- `components/TodoRow.tsx` / `components/SlotCell.tsx`: 行ごとのToDo表示、並べ替え用ドラッグハンドル、30分スロットのクリックON/OFF、過ぎたスロットの警告表示(背景色+枠線パターン)
+- `components/AddTodoForm.tsx`: タイトル+タグ入力、既存タグのサジェスト、自由入力可。GanttBoardの直下(画面最下部)に配置し、追加成功時は該当行をハイライトし現在時刻列付近まで自動スクロール
 - `lib/time.ts`: タイムライン計算(Asia/Tokyo固定、96スロット生成、現在スロット判定、過ぎたスロット判定)。ユニットテスト(Vitest等)を用意する
 - `lib/colors.ts`: タグ文字列 → 色を、ダークテーマで視認性・弁別性を確認済みの固定パレット(8〜12色程度)から巡回的に割り当てる関数(ハッシュの生RGB変換はしない)
 - `lib/supabase/client.ts`: ブラウザ用Supabaseクライアント(anon key、Realtime購読専用)
@@ -109,6 +116,7 @@ flowchart LR
 - **完了**: 完了専用のボタン(通常のチェックボックスとは異なる見た目・アイコン)を押下すると`todos.completed_at`を更新(論理削除)。関連`time_slots`は残したまま一覧から除外する。7〜10秒程度のUndoトースト(例: `sonner`ライブラリ)を表示し、期間内は`completed_at`を`null`に戻すだけで復元できる
 - **過ぎたスロット**: `slot_start + 30min < now()`かつToDoが未完了ならセルを警告色(赤系)+枠線パターンで表示し、タグの自動配色と混同しないようにする。自動削除はしない
 - **ナビゲーション支援**: sticky headerに「現在時刻に戻る」ボタンを設置し、96スロット中どこを見ているか見失っても即座に戻れるようにする
+- **ToDo行の並べ替え**: 各行の左端のドラッグハンドルを掴んでドラッグすると行の順序を入れ替えられる(`@dnd-kit`、マウス・タッチ両対応)。並べ替え確定時に新しい`sort_order`をRoute Handler経由で更新し、他デバイスにもRealtimeで反映する
 - **モバイル**: PCと同じグリッドレイアウトを維持し、行コンテナを横スクロール可能にする。マウント時とToDo追加直後に現在時刻の列までスクロール。タップ領域は44px×44px以上を確保する
 - **日付ロールオーバー**: タイムラインはstateに保存せず都度計算するため、日付が変わればウィンドウ計算自体は自動的にスライドする。ただし表示に必要な新しい日付分の`time_slots`データは未取得のため、日付変更を検知した時点で当該範囲を明示的に再フェッチする。あわせて1分ごとのインターバルで「現在時刻インジケーター」を更新する
 - **Realtimeの信頼性確保**: WebSocket切断(タブのバックグラウンド化等)からの復帰を`visibilitychange`/`focus`イベントで検知し、全件再フェッチを行うフォールバックを備える(Realtimeは高速な差分反映、再フェッチは整合性担保という役割分担)
@@ -120,13 +128,13 @@ flowchart LR
 3. パスコードログイン + HMAC署名Cookie + レート制限 + middlewareによるアクセスゲート実装
 4. タイムライン計算ユーティリティ(`lib/time.ts`、Asia/Tokyo固定)実装 + ユニットテスト
 5. todos/time_slots用Route Handler実装(Cookie検証 + service role操作)
-6. GanttBoardの基本グリッド(sticky header/column、横スクロール)実装
+6. GanttBoardの基本グリッド(sticky header/column、横スクロール)、現在時刻への自動スクロール・「現在時刻に戻る」ボタン、`@dnd-kit`によるToDo行のドラッグ&ドロップ並べ替え(UI)を実装
 7. TodoRow / SlotCellのクリックトグル、固定パレットによるタグ色分け、警告表示(色+枠線)実装
-8. AddTodoForm(タイトル+タグ、既存タグサジェスト、追加後の自動フォーカス)実装
+8. AddTodoForm(タイトル+タグ、既存タグサジェスト、追加後の自動フォーカス)をタイムライン下部に実装
 9. NowPanel(現在スロットの一覧+完了操作+空状態)実装、PC/モバイルの表示統一
 10. 完了(`completed_at`論理削除)+Undoトースト実装
-11. `useTodos`フックへのデータ取得/楽観的更新の一元化 + Supabase Realtime購読 + フォーカス復帰時再フェッチフォールバック実装
-12. GanttBoardの自動スクロール・「現在時刻に戻る」ボタン仕上げ
+11. `useTodos`フックへのデータ取得/楽観的更新の一元化 + Supabase Realtime購読 + フォーカス復帰時再フェッチフォールバック実装(ToDo並べ替えの`sort_order`更新も含む)
+12. GanttBoardの自動スクロール・「現在時刻に戻る」ボタンの細部調整(基本実装はステップ6で完了済み)
 13. 深夜ロールオーバー(ウィンドウ再計算+新日付データ再フェッチ)・現在時刻インジケーター定期更新実装
 14. レスポンシブ最終調整(タップ領域確保等) + Vercelへデプロイ
 
