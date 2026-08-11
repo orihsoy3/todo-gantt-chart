@@ -1,0 +1,168 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TAG_PRESETS, createMockData } from "@/lib/mock-data";
+import { buildTimeline, getCurrentSlotIndex } from "@/lib/time";
+import { getActiveTodos, getNowPanelItems } from "@/lib/todo-helpers";
+import type { TimeSlotAssignment, Todo } from "@/lib/types";
+import { useTagColorRegistry } from "@/lib/use-tag-color-registry";
+import { AddTodoForm } from "./AddTodoForm";
+import { GanttBoard, type GanttBoardHandle } from "./GanttBoard";
+import { Header } from "./Header";
+import { NowPanel } from "./NowPanel";
+import { UndoToast } from "./UndoToast";
+
+/** Undoトーストの表示時間(7〜10秒の範囲。詳細な調整値は運用しながら決める) */
+const UNDO_DURATION_MS = 8_000;
+
+type PendingUndo = {
+  todoId: string;
+  title: string;
+  timeoutId: ReturnType<typeof setTimeout>;
+};
+
+export function Dashboard() {
+  // "now"はサーバー/クライアントで値がズレるとhydration不整合になるため、
+  // マウント前はnullのままにし、クライアントでのマウント後に確定させる。
+  const [now, setNow] = useState<Date | null>(null);
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [slots, setSlots] = useState<TimeSlotAssignment[]>([]);
+  const [existingTags, setExistingTags] = useState<string[]>(TAG_PRESETS);
+  const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
+
+  const boardRef = useRef<GanttBoardHandle>(null);
+  const slotIdSeq = useRef(0);
+  const { getTagColor } = useTagColorRegistry(todos);
+
+  useEffect(() => {
+    // "now"に依存する初期状態はサーバー/クライアントで値がズレるため、
+    // あえてマウント後に確定させてhydration不整合を避けている(意図的なパターン)。
+    const initialNow = new Date();
+    const initialData = createMockData(initialNow);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNow(initialNow);
+    setTodos(initialData.todos);
+    setSlots(initialData.slots);
+
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (now) boardRef.current?.scrollToNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now === null]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingUndo) clearTimeout(pendingUndo.timeoutId);
+    };
+  }, [pendingUndo]);
+
+  const timeline = useMemo(() => (now ? buildTimeline(now) : []), [now]);
+  const currentIndex = useMemo(
+    () => (now ? getCurrentSlotIndex(timeline, now) : 0),
+    [timeline, now],
+  );
+  const activeTodos = useMemo(() => getActiveTodos(todos), [todos]);
+  const nowItems = useMemo(
+    () => getNowPanelItems(todos, slots, timeline, currentIndex),
+    [todos, slots, timeline, currentIndex],
+  );
+
+  const handleToggleSlot = useCallback((todoId: string, slotStartIso: string) => {
+    setSlots((prev) => {
+      const exists = prev.some(
+        (slot) => slot.todoId === todoId && slot.slotStart === slotStartIso,
+      );
+      if (exists) {
+        return prev.filter(
+          (slot) => !(slot.todoId === todoId && slot.slotStart === slotStartIso),
+        );
+      }
+      slotIdSeq.current += 1;
+      return [
+        ...prev,
+        { id: `slot-new-${slotIdSeq.current}`, todoId, slotStart: slotStartIso },
+      ];
+    });
+  }, []);
+
+  const handleAddTodo = useCallback((title: string, tags: string[]) => {
+    const newTodo: Todo = {
+      id: `todo-${Date.now()}`,
+      title,
+      tags,
+      completedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    setTodos((prev) => [...prev, newTodo]);
+    if (tags.length > 0) {
+      setExistingTags((prev) => Array.from(new Set([...prev, ...tags])));
+    }
+  }, []);
+
+  const handleComplete = useCallback(
+    (todoId: string) => {
+      const target = todos.find((item) => item.id === todoId);
+      if (!target) return;
+
+      setTodos((prev) =>
+        prev.map((item) =>
+          item.id === todoId ? { ...item, completedAt: new Date().toISOString() } : item,
+        ),
+      );
+
+      setPendingUndo((prevPending) => {
+        if (prevPending) clearTimeout(prevPending.timeoutId);
+        const timeoutId = setTimeout(() => {
+          setPendingUndo((current) => (current?.todoId === todoId ? null : current));
+        }, UNDO_DURATION_MS);
+        return { todoId, title: target.title, timeoutId };
+      });
+    },
+    [todos],
+  );
+
+  const handleUndo = useCallback(() => {
+    setPendingUndo((current) => {
+      if (!current) return current;
+      clearTimeout(current.timeoutId);
+      setTodos((prev) =>
+        prev.map((item) => (item.id === current.todoId ? { ...item, completedAt: null } : item)),
+      );
+      return null;
+    });
+  }, []);
+
+  if (!now) {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
+        <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
+        <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
+        <div className="h-28 animate-pulse rounded-2xl border border-line bg-surface" />
+        <div className="h-96 animate-pulse rounded-2xl border border-line bg-surface" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
+      <Header now={now} onScrollToNow={() => boardRef.current?.scrollToNow()} />
+      <AddTodoForm existingTags={existingTags} onAdd={handleAddTodo} />
+      <NowPanel items={nowItems} getTagColor={getTagColor} onComplete={handleComplete} />
+      <GanttBoard
+        ref={boardRef}
+        todos={activeTodos}
+        timeline={timeline}
+        slots={slots}
+        now={now}
+        currentIndex={currentIndex}
+        getTagColor={getTagColor}
+        onToggleSlot={handleToggleSlot}
+        onComplete={handleComplete}
+      />
+      {pendingUndo && <UndoToast title={pendingUndo.title} onUndo={handleUndo} />}
+    </div>
+  );
+}

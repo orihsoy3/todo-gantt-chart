@@ -1,0 +1,15 @@
+export type Todo = {
+  id: string;
+  title: string;
+  tags: string[];
+  /** 論理削除(完了)日時。nullなら未完了。 */
+  completedAt: string | null;
+  createdAt: string;
+};
+
+export type TimeSlotAssignment = {
+  id: string;
+  todoId: string;
+  /** タイムラインスロットの開始時刻(ISO文字列) */
+  slotStart: string;
+};
