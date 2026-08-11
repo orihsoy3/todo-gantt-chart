@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ToDo ガントチャート ― 図解</title>
+<style>
+  :root{
+    --bg-900:#0a0f1c;
+    --bg-800:#0f1526;
+    --card:#141b2e;
+    --card-2:#171f34;
+    --border:#26314a;
+    --text:#e7ebf5;
+    --muted:#93a0bd;
+    --indigo:#818cf8;
+    --indigo-soft:rgba(129,140,248,.14);
+    --emerald:#34d399;
+    --emerald-soft:rgba(52,211,153,.14);
+    --amber:#fbbf24;
+    --amber-soft:rgba(251,191,36,.14);
+    --rose:#fb7185;
+    --rose-soft:rgba(251,113,133,.14);
+    --sky:#38bdf8;
+    --sky-soft:rgba(56,189,248,.14);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 500px at 15% -10%, rgba(129,140,248,.16), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(56,189,248,.10), transparent 55%),
+      var(--bg-900);
+    color:var(--text);
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px 96px;}
+
+  /* Hero */
+  header.hero{
+    padding:72px 24px 56px;
+    text-align:center;
+    border-bottom:1px solid var(--border);
+    margin-bottom:64px;
+    background:linear-gradient(180deg, rgba(129,140,248,.08), transparent 70%);
+  }
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:13px;letter-spacing:.08em;font-weight:600;
+    color:var(--indigo);background:var(--indigo-soft);
+    border:1px solid rgba(129,140,248,.35);
+    padding:6px 16px;border-radius:999px;margin-bottom:24px;
+  }
+  h1.title{
+    font-size:clamp(32px,5vw,52px);
+    margin:0 0 16px;
+    font-weight:800;
+    letter-spacing:-.01em;
+    background:linear-gradient(90deg,#fff,#c7d2fe 60%,#93c5fd);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .subtitle{color:var(--muted);font-size:17px;max-width:620px;margin:0 auto;}
+  .hero-meta{
+    display:flex;justify-content:center;gap:28px;margin-top:32px;flex-wrap:wrap;
+    color:var(--muted);font-size:14px;
+  }
+  .hero-meta span b{color:var(--text);font-weight:600;}
+
+  /* Section shell */
+  section{margin-bottom:76px;}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:28px;}
+  .sec-num{
+    font-size:13px;font-weight:700;color:var(--bg-900);
+    background:var(--indigo);width:30px;height:30px;border-radius:9px;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .sec-head h2{font-size:24px;margin:0;font-weight:800;}
+  .sec-lead{color:var(--muted);margin:0 0 32px;font-size:15px;max-width:760px;}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:24px;
+  }
+
+  /* Motivation cards */
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media(max-width:800px){.grid-3{grid-template-columns:1fr;} .grid-2{grid-template-columns:1fr;}}
+
+  .mot-card{padding:22px;}
+  .mot-card .ico{font-size:26px;margin-bottom:12px;display:block;}
+  .mot-card h3{margin:0 0 8px;font-size:15px;}
+  .mot-card p{margin:0;color:var(--muted);font-size:13.5px;}
+  .arrow-row{display:flex;align-items:center;justify-content:center;gap:16px;margin:28px 0;color:var(--muted);font-size:13px;}
+  .arrow-row .arrow{font-size:22px;color:var(--indigo);}
+
+  /* Mini gantt illustration */
+  .gantt-illust{padding:28px;overflow-x:auto;}
+  .gantt-grid{
+    display:grid;
+    grid-template-columns:96px repeat(8,minmax(38px,1fr));
+    gap:4px;
+    min-width:560px;
+  }
+  .g-head, .g-label, .g-cell{
+    display:flex;align-items:center;justify-content:center;
+    font-size:11.5px;border-radius:6px;
+  }
+  .g-head{color:var(--muted);height:26px;font-weight:600;}
+  .g-label{justify-content:flex-start;padding-left:10px;height:36px;background:var(--card-2);border:1px solid var(--border);color:var(--text);font-weight:600;font-size:12.5px;}
+  .g-cell{height:36px;background:#0d1424;border:1px solid var(--border);position:relative;}
+  .g-cell.on-indigo{background:var(--indigo-soft);border-color:rgba(129,140,248,.5);}
+  .g-cell.on-emerald{background:var(--emerald-soft);border-color:rgba(52,211,153,.5);}
+  .g-cell.on-amber{background:var(--amber-soft);border-color:rgba(251,191,36,.5);}
+  .g-cell.overdue{background:var(--rose-soft);border-color:rgba(251,113,133,.6);}
+  .g-cell.now::after{
+    content:"";position:absolute;top:-6px;bottom:-6px;left:50%;
+    border-left:2px dashed var(--sky);
+  }
+  .g-cell.clickme{outline:2px solid var(--indigo);outline-offset:2px;}
+  .g-cell.clickme::before{
+    content:"クリック";position:absolute;top:-26px;left:50%;transform:translateX(-50%);
+    font-size:10px;background:var(--indigo);color:#0a0f1c;padding:2px 8px;border-radius:6px;font-weight:700;white-space:nowrap;
+  }
+  .gantt-note{display:flex;gap:22px;flex-wrap:wrap;margin-top:18px;font-size:12.5px;color:var(--muted);}
+  .gantt-note span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block;}
+
+  /* Wireframes */
+  .wf-card{padding:20px;}
+  .wf-card img{width:100%;border-radius:10px;border:1px solid var(--border);background:#fff;display:block;}
+  .wf-card h3{margin:16px 0 6px;font-size:15px;}
+  .wf-card p{margin:0;color:var(--muted);font-size:13px;}
+  .callout-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px;}
+  .callout-list li{font-size:12.5px;color:var(--muted);display:flex;gap:8px;}
+  .callout-list b{color:var(--indigo);flex-shrink:0;}
+
+  /* Architecture */
+  .arch{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;justify-content:center;}
+  .arch-box{
+    background:var(--card-2);border:1px solid var(--border);border-radius:14px;
+    padding:18px 20px;min-width:170px;text-align:center;
+  }
+  .arch-box .ico{font-size:22px;display:block;margin-bottom:8px;}
+  .arch-box h4{margin:0 0 4px;font-size:14px;}
+  .arch-box p{margin:0;font-size:11.5px;color:var(--muted);}
+  .arch-conn{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 14px;color:var(--muted);font-size:11px;min-width:90px;}
+  .arch-conn .line{font-size:20px;color:var(--indigo);}
+  @media(max-width:760px){
+    .arch{flex-direction:column;}
+    .arch-conn{flex-direction:row;padding:8px 0;}
+    .arch-conn .line{transform:rotate(90deg);}
+  }
+  .sub-arch{display:flex;justify-content:center;margin-top:0;}
+  .sub-conn{display:flex;flex-direction:column;align-items:center;color:var(--muted);font-size:11px;}
+
+  /* Data model */
+  .db-row{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;}
+  .db-box{background:var(--card-2);border:1px solid var(--border);border-radius:14px;padding:18px 22px;min-width:220px;}
+  .db-box h4{margin:0 0 10px;font-size:14px;color:var(--sky);font-family:monospace;}
+  .db-box ul{margin:0;padding-left:0;list-style:none;font-size:12.5px;color:var(--muted);display:grid;gap:5px;font-family:monospace;}
+  .db-box li b{color:var(--text);}
+  .db-rel{color:var(--muted);font-size:12px;text-align:center;min-width:90px;}
+  .db-rel .line{font-size:22px;color:var(--indigo);display:block;}
+
+  /* Features */
+  .feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  @media(max-width:820px){.feat-grid{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:560px){.feat-grid{grid-template-columns:1fr;}}
+  .feat-card{padding:20px;}
+  .feat-card .ico{font-size:24px;display:block;margin-bottom:10px;}
+  .feat-card h3{margin:0 0 6px;font-size:14.5px;}
+  .feat-card p{margin:0;color:var(--muted);font-size:12.5px;}
+
+  /* Roadmap */
+  .phase{margin-bottom:6px;}
+  .phase-title{
+    display:flex;align-items:center;gap:10px;margin:34px 0 16px;
+  }
+  .phase-title .badge{
+    font-size:11px;font-weight:700;padding:4px 12px;border-radius:999px;
+    background:var(--indigo-soft);color:var(--indigo);border:1px solid rgba(129,140,248,.35);
+  }
+  .phase-title h4{margin:0;font-size:15px;}
+  .steps{display:grid;gap:10px;}
+  .step{
+    display:flex;gap:14px;align-items:flex-start;
+    background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;
+  }
+  .step .n{
+    flex-shrink:0;width:26px;height:26px;border-radius:8px;background:var(--card-2);
+    border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;color:var(--indigo);
+  }
+  .step p{margin:0;font-size:13.5px;color:var(--text);}
+  .step span{color:var(--muted);}
+
+  /* Stack badges */
+  .stack{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  .badge2{
+    padding:9px 18px;border-radius:999px;background:var(--card-2);border:1px solid var(--border);
+    font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;
+  }
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;padding-top:32px;border-top:1px solid var(--border);}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">🎓 AI Driven School ／ グループワーク資料</div>
+  <h1 class="title">ToDo ガントチャート</h1>
+  <p class="subtitle">
+    手書きのToDoガントチャートを、そのままWebアプリに。<br>
+    今日と明日のスケジュールを30分刻みでクリックするだけで組み立てられる、<br>
+    PC・スマホ・タブレット共通の「やることボード」です。
+  </p>
+  <div class="hero-meta">
+    <span>🧱 構成 <b>Next.js + Tailwind CSS</b></span>
+    <span>🗄️ データ <b>Supabase</b></span>
+    <span>☁️ 公開 <b>Vercel</b></span>
+    <span>📱 対応端末 <b>PC / スマホ / タブレット</b></span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 1. なぜ作るのか -->
+  <section id="motivation">
+    <div class="sec-head"><span class="sec-num">1</span><h2>なぜ作るのか</h2></div>
+    <p class="sec-lead">紙とペンで書いていたToDoガントチャートには、便利さと同時にいくつかの悩みもありました。それをそのままデジタル化して解決します。</p>
+    <div class="grid-3">
+      <div class="card mot-card">
+        <span class="ico">📝</span>
+        <h3>手書きは持ち歩けない</h3>
+        <p>紙のガントチャートは1箇所にしか無く、外出先や別の端末からは見られない・書き込めない。</p>
+      </div>
+      <div class="card mot-card">
+        <span class="ico">🔍</span>
+        <h3>全体が一目で見えない</h3>
+        <p>「今、何にどれだけ時間を使っているか」を俯瞰しづらく、予定の重なりにも気づきにくい。</p>
+      </div>
+      <div class="card mot-card">
+        <span class="ico">♻️</span>
+        <h3>書き直しが面倒</h3>
+        <p>予定がずれるたびに消しゴムで消して書き直し…という手間が発生する。</p>
+      </div>
+    </div>
+    <div class="arrow-row"><span class="arrow">↓</span><span>この3つを、クリックだけで完結するWebアプリで解決する</span></div>
+  </section>
+
+  <!-- 2. コンセプト -->
+  <section id="concept">
+    <div class="sec-head"><span class="sec-num">2</span><h2>コンセプト：クリックで時間を割り当てる</h2></div>
+    <p class="sec-lead">横軸が「今日+明日（48時間・30分刻み＝96マス）」の時間、縦軸が「ToDoの一覧」。マスをクリックするとON/OFFが切り替わり、そのToDoの作業時間として塗られます。</p>
+    <div class="card gantt-illust">
+      <div class="gantt-grid">
+        <div></div>
+        <div class="g-head">9:00</div><div class="g-head">9:30</div><div class="g-head">10:00</div>
+        <div class="g-head">10:30</div><div class="g-head">11:00</div><div class="g-head">11:30</div>
+        <div class="g-head">12:00</div><div class="g-head">12:30</div>
+
+        <div class="g-label">資料作成</div>
+        <div class="g-cell on-indigo"></div><div class="g-cell on-indigo"></div><div class="g-cell on-indigo now"></div>
+        <div class="g-cell clickme"></div><div class="g-cell"></div><div class="g-cell"></div>
+        <div class="g-cell"></div><div class="g-cell"></div>
+
+        <div class="g-label">MTG準備</div>
+        <div class="g-cell"></div><div class="g-cell"></div><div class="g-cell overdue now"></div>
+        <div class="g-cell"></div><div class="g-cell on-emerald"></div><div class="g-cell on-emerald"></div>
+        <div class="g-cell"></div><div class="g-cell"></div>
+
+        <div class="g-label">ジム</div>
+        <div class="g-cell"></div><div class="g-cell"></div><div class="g-cell now"></div>
+        <div class="g-cell"></div><div class="g-cell"></div><div class="g-cell"></div>
+        <div class="g-cell on-amber"></div><div class="g-cell on-amber"></div>
+      </div>
+      <div class="gantt-note">
+        <span><span class="dot" style="background:var(--indigo-soft);border:1px solid rgba(129,140,248,.6)"></span>タグ「仕事」</span>
+        <span><span class="dot" style="background:var(--emerald-soft);border:1px solid rgba(52,211,153,.6)"></span>タグ「会議」</span>
+        <span><span class="dot" style="background:var(--amber-soft);border:1px solid rgba(251,191,36,.6)"></span>タグ「プライベート」</span>
+        <span><span class="dot" style="background:var(--rose-soft);border:1px solid rgba(251,113,133,.6)"></span>時間を過ぎたのに未完了</span>
+        <span><span class="dot" style="background:transparent;border-left:2px dashed var(--sky)"></span>今の時刻の線</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. ワイヤーフレーム -->
+  <section id="wireframes">
+    <div class="sec-head"><span class="sec-num">3</span><h2>画面イメージ（ワイヤーフレーム）</h2></div>
+    <p class="sec-lead">先般グループワークのフィードバック用に作成した、線と箱だけの低解像度モックアップです。配色前の「どこに何があるか」の確認用の図で、実際の見た目はダークテーマになります。</p>
+    <div class="grid-2">
+      <div class="card wf-card">
+        <img src="../wireframes/wireframe-desktop.png" alt="PC・タブレット向けワイヤーフレーム">
+        <h3>💻 PC・タブレット向け</h3>
+        <p>ヘッダー、入力欄、今やることパネル、タイムラインを縦に並べた1画面完結レイアウト。</p>
+        <ul class="callout-list">
+          <li><b>①</b>今日の日付と現在時刻を表示するヘッダー</li>
+          <li><b>②</b>タイトルとタグを入力して追加するフォーム</li>
+          <li><b>③</b>今の30分にやることだけを集めた一覧（その場で完了にできる）</li>
+          <li><b>④⑤</b>現在時刻の線が入ったタイムライン（マスをクリックで時間割り当て）</li>
+          <li><b>⑥⑦</b>ToDo名・完了ボタンと、タグの色分け凡例</li>
+        </ul>
+      </div>
+      <div class="card wf-card">
+        <img src="../wireframes/wireframe-mobile.png" alt="スマホ向けワイヤーフレーム">
+        <h3>📱 スマホ向け</h3>
+        <p>基本レイアウトはPCと同じまま、タイムライン部分だけ横スクロールできる形にした構成。</p>
+        <ul class="callout-list">
+          <li><b>①</b>アプリ名・日付・時刻のヘッダー</li>
+          <li><b>②③</b>ToDo入力フォームと、今やることパネル</li>
+          <li><b>④</b>横スクロールできるタイムライン（開くと現在時刻まで自動スクロール）</li>
+          <li><b>⑤</b>タグの色分け凡例</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 全体の仕組み -->
+  <section id="architecture">
+    <div class="sec-head"><span class="sec-num">4</span><h2>全体の仕組み（アーキテクチャ）</h2></div>
+    <p class="sec-lead">1つのURLをPC・スマホ・タブレットのどれで開いても、同じデータが見える構成にします。データの置き場所はSupabase（クラウド上のデータベース）です。</p>
+    <div class="card">
+      <div class="arch">
+        <div class="arch-box">
+          <span class="ico">🧑‍💻</span>
+          <h4>ブラウザ</h4>
+          <p>PC / スマホ / タブレット</p>
+        </div>
+        <div class="arch-conn"><span class="line">→</span>HTTPS</div>
+        <div class="arch-box">
+          <span class="ico">▲</span>
+          <h4>Next.js アプリ</h4>
+          <p>Vercelでホスティング</p>
+        </div>
+        <div class="arch-conn"><span class="line">⇄</span>CRUD + Realtime</div>
+        <div class="arch-box">
+          <span class="ico">🗄️</span>
+          <h4>Supabase</h4>
+          <p>PostgreSQL データベース</p>
+        </div>
+      </div>
+      <div class="sub-arch">
+        <div class="sub-conn"><span class="line" style="font-size:18px;color:var(--indigo);">↓</span>パスコードCookie確認</div>
+      </div>
+      <div class="arch" style="margin-top:2px;">
+        <div class="arch-box" style="min-width:220px;">
+          <span class="ico">🔐</span>
+          <h4>Middleware（アクセスゲート）</h4>
+          <p>固定パスコードでログイン。ログイン不要な複雑な会員機能は作らない</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. データモデル -->
+  <section id="datamodel">
+    <div class="sec-head"><span class="sec-num">5</span><h2>データの持ち方</h2></div>
+    <p class="sec-lead">「ToDoそのもの」と「割り当てた時間の1マスずつ」を分けて保存します。1つのToDoに、飛び飛びの時間マスをいくつでも紐づけられる形です。</p>
+    <div class="card">
+      <div class="db-row">
+        <div class="db-box">
+          <h4>todos</h4>
+          <ul>
+            <li><b>id</b> — 識別子</li>
+            <li><b>title</b> — ToDoのタイトル</li>
+            <li><b>tags[]</b> — 仕事／プライベートなど</li>
+            <li><b>created_at</b> — 作成日時</li>
+          </ul>
+        </div>
+        <div class="db-rel"><span class="line">⇄</span>1つのToDoに対して<br>複数の時間マス</div>
+        <div class="db-box">
+          <h4>time_slots</h4>
+          <ul>
+            <li><b>id</b> — 識別子</li>
+            <li><b>todo_id</b> — どのToDoか</li>
+            <li><b>slot_start</b> — 30分マスの開始時刻</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 主な機能 -->
+  <section id="features">
+    <div class="sec-head"><span class="sec-num">6</span><h2>主な機能</h2></div>
+    <p class="sec-lead">紙のガントチャートでできていたことに加え、デジタルならではの便利さをプラスしています。</p>
+    <div class="feat-grid">
+      <div class="card feat-card"><span class="ico">🖱️</span><h3>クリックで時間を割り当て</h3><p>30分マスをクリックするだけでON/OFF。線を引く感覚そのままです。</p></div>
+      <div class="card feat-card"><span class="ico">🏷️</span><h3>タグで自動色分け</h3><p>仕事・プライベートなどのタグごとに色が変わり、パッと見で区別できます。</p></div>
+      <div class="card feat-card"><span class="ico">✅</span><h3>今やることパネル</h3><p>今の30分に予定されているToDoだけを上部にまとめ、その場で完了にできます。</p></div>
+      <div class="card feat-card"><span class="ico">🧩</span><h3>時間の重複OK</h3><p>同じ時間帯に複数のToDoを置けるので、並行して進める作業も表現できます。</p></div>
+      <div class="card feat-card"><span class="ico">⏰</span><h3>過ぎたら警告色</h3><p>時間を過ぎても終わっていないToDoは自動で赤系の色になり気づけます。</p></div>
+      <div class="card feat-card"><span class="ico">🔄</span><h3>端末間リアルタイム同期</h3><p>Supabase Realtimeで、PCで追加した予定がすぐスマホにも反映されます。</p></div>
+    </div>
+  </section>
+
+  <!-- 7. 開発ステップ -->
+  <section id="roadmap">
+    <div class="sec-head"><span class="sec-num">7</span><h2>開発ステップ（全12ステップ）</h2></div>
+    <p class="sec-lead">実装計画（<code style="color:var(--sky)">docs/plan.md</code>）に沿った、4つのフェーズ・12ステップのロードマップです。</p>
+
+    <div class="phase-title"><span class="badge">Phase 1</span><h4>基盤づくり</h4></div>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><p>Next.js + TypeScript + Tailwind の雛形を作成し、ダークテーマの基本スタイルを設定 <span>（scaffold-project）</span></p></div>
+      <div class="step"><span class="n">2</span><p>Supabaseプロジェクトを作成し、todos／time_slotsテーブルとRLS・環境変数を設定 <span>（supabase-setup）</span></p></div>
+      <div class="step"><span class="n">3</span><p>パスコードログイン画面とmiddlewareによるアクセスゲートを実装 <span>（auth-gate）</span></p></div>
+      <div class="step"><span class="n">4</span><p>96スロット生成・現在スロット判定などのタイムライン計算ユーティリティを実装 <span>（time-utils）</span></p></div>
+    </div>
+
+    <div class="phase-title"><span class="badge">Phase 2</span><h4>コア機能</h4></div>
+    <div class="steps">
+      <div class="step"><span class="n">5</span><p>横スクロール・自動スクロールに対応したGanttBoardを実装 <span>（gantt-board）</span></p></div>
+      <div class="step"><span class="n">6</span><p>マスのクリックON/OFFトグルとタグの色分け表示を実装 <span>（todo-row-slot-toggle）</span></p></div>
+      <div class="step"><span class="n">7</span><p>タイトル+タグ入力フォーム（既存タグのサジェスト付き）を実装 <span>（add-todo-form）</span></p></div>
+    </div>
+
+    <div class="phase-title"><span class="badge">Phase 3</span><h4>運用を支える機能</h4></div>
+    <div class="steps">
+      <div class="step"><span class="n">8</span><p>現在スロットのToDoをまとめて表示するNowPanelを実装 <span>（now-panel）</span></p></div>
+      <div class="step"><span class="n">9</span><p>完了ボタンでの即時削除とUndoトースト機能を実装 <span>（complete-undo）</span></p></div>
+      <div class="step"><span class="n">10</span><p>Supabase Realtime購読による端末間の即時データ同期を実装 <span>（realtime-sync）</span></p></div>
+      <div class="step"><span class="n">11</span><p>深夜0時の自動ウィンドウスライドと現在時刻インジケーターの更新を実装 <span>（midnight-rollover）</span></p></div>
+    </div>
+
+    <div class="phase-title"><span class="badge">Phase 4</span><h4>仕上げ</h4></div>
+    <div class="steps">
+      <div class="step"><span class="n">12</span><p>モバイル/タブレットのレスポンシブ調整を行い、Vercelにデプロイ <span>（responsive-polish）</span></p></div>
+    </div>
+  </section>
+
+  <!-- 8. 技術スタック -->
+  <section id="stack">
+    <div class="sec-head"><span class="sec-num">8</span><h2>技術スタック</h2></div>
+    <div class="stack">
+      <div class="badge2">▲ Next.js</div>
+      <div class="badge2">🔷 TypeScript</div>
+      <div class="badge2">🎨 Tailwind CSS</div>
+      <div class="badge2">🗄️ Supabase</div>
+      <div class="badge2">☁️ Vercel</div>
+    </div>
+  </section>
+
+  <footer>
+    ToDoガントチャートアプリ ／ AI Driven School グループワーク資料　・　関連ドキュメント：<code>docs/plan.md</code>、<code>docs/wireframes/</code>
+  </footer>
+
+</div>
+</body>
+</html>
