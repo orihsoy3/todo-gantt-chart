@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { unauthorizedUnlessAuthed } from "@/lib/auth/request";
 import {
   toTimeSlot,
   toTodo,
@@ -20,6 +21,9 @@ function isValidDate(value: unknown): value is string {
 }
 
 export async function GET(request: Request) {
+  const unauthorized = await unauthorizedUnlessAuthed(request);
+  if (unauthorized) return unauthorized;
+
   const { searchParams } = new URL(request.url);
   const from = searchParams.get("from");
   const to = searchParams.get("to");
@@ -59,6 +63,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const unauthorized = await unauthorizedUnlessAuthed(request);
+  if (unauthorized) return unauthorized;
+
   const body: unknown = await request.json().catch(() => null);
   if (!isRecord(body)) return errorResponse("リクエストが不正です");
 
@@ -92,6 +99,9 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const unauthorized = await unauthorizedUnlessAuthed(request);
+  if (unauthorized) return unauthorized;
+
   const body: unknown = await request.json().catch(() => null);
   if (!isRecord(body)) return errorResponse("リクエストが不正です");
 
@@ -138,6 +148,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const unauthorized = await unauthorizedUnlessAuthed(request);
+  if (unauthorized) return unauthorized;
+
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return errorResponse("Todo IDが必要です");
 

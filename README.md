@@ -4,7 +4,7 @@
 
 ## 現在の実装状況
 
-画面土台とSupabase永続化を実装済み。Todoの追加・完了/未完了・並び替えと、タイムラインのマス変更・ブロック移動はRoute Handler経由で保存される。Realtime同期とパスコード認証は未実装。
+画面土台、Supabase永続化、パスコード認証を実装済み。Todoの追加・完了/未完了・並び替えと、タイムラインのマス変更・ブロック移動はRoute Handler経由で保存される。Realtime同期は未実装（ページ読み込み時の取得で十分）。
 
 ## セットアップ
 
@@ -13,7 +13,16 @@ npm install
 npm run dev
 ```
 
-<http://localhost:3000> をブラウザで開くと画面を確認できる。
+<http://localhost:3000> を開くと `/login` へ誘導される。`.env.local` の `APP_PASSCODE` を入力するとダッシュボードへ入れる。
+
+## 環境変数
+
+`.env.example` を参考に `.env.local`（および Vercel）へ設定する。
+
+- `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — ブラウザ向け（Realtime読み取り専用）
+- `SUPABASE_SECRET_KEY` — サーバー専用（Route Handlerからの書き込み用）。`NEXT_PUBLIC_` を付けず、ブラウザへ公開しない
+- `APP_PASSCODE` — ログイン用パスコード
+- `SESSION_SECRET` — Cookie署名用の長いランダム文字列
 
 ## Supabase
 
@@ -25,11 +34,6 @@ npm run db:start
 npm run db:reset
 npm run db:status
 ```
-
-環境変数は`.env.example`を参考に`.env.local`へ設定する。
-
-- `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — ブラウザ向け（Realtime読み取り専用）
-- `SUPABASE_SECRET_KEY` — サーバー専用（Route Handlerからの書き込み用）。`NEXT_PUBLIC_`を付けず、ブラウザへ公開しない
 
 ローカルSupabaseを使う場合は`npm run db:status`のURLとキーを設定する。リモートプロジェクトでは
 Dashboardの **Settings > API Keys** から publishable / secret キーを取得する（旧 anon / service_role は使わない）。
@@ -47,8 +51,7 @@ npx supabase db push
 
 書き込み用Route Handlerは`lib/supabase/server.ts`のサーバー専用クライアントだけを使用し、
 `SUPABASE_SECRET_KEY`をブラウザへ渡さない。RLSではpublishable key（anon相当）にSELECTのみを
-許可している。現時点ではRoute Handlerの利用者認証は未実装のため、公開デプロイ前に計画済みの
-パスコードCookie検証を追加すること。
+許可している。ページアクセスと CRUD API は HMAC 署名付き Cookie で保護する。
 
 ## ドキュメント
 

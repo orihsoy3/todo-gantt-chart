@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { unauthorizedUnlessAuthed } from "@/lib/auth/request";
 import {
   toTimeSlot,
   type TimeSlotRow,
@@ -26,6 +27,9 @@ function normalizeDates(value: unknown): string[] | null {
 }
 
 export async function POST(request: Request) {
+  const unauthorized = await unauthorizedUnlessAuthed(request);
+  if (unauthorized) return unauthorized;
+
   const body: unknown = await request.json().catch(() => null);
   if (!isRecord(body) || typeof body.todoId !== "string") {
     return errorResponse("リクエストが不正です");
@@ -51,6 +55,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const unauthorized = await unauthorizedUnlessAuthed(request);
+  if (unauthorized) return unauthorized;
+
   const { searchParams } = new URL(request.url);
   const todoId = searchParams.get("todoId");
   const slotStart = normalizeDate(searchParams.get("slotStart"));
@@ -67,6 +74,9 @@ export async function DELETE(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const unauthorized = await unauthorizedUnlessAuthed(request);
+  if (unauthorized) return unauthorized;
+
   const body: unknown = await request.json().catch(() => null);
   if (!isRecord(body) || typeof body.todoId !== "string") {
     return errorResponse("リクエストが不正です");

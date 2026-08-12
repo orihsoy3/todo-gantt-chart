@@ -1,7 +1,7 @@
 import { buildTimeline, getCurrentSlotIndex, TOTAL_SLOTS } from "./time";
 import type { TimeSlotAssignment, Todo } from "./types";
 
-export const TAG_PRESETS = ["仕事", "会議", "プライベート", "健康"];
+export const TAG_PRESETS = ["仕事", "会議", "プライベート"];
 
 export type MockData = {
   todos: Todo[];
