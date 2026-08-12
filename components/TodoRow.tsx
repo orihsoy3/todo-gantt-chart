@@ -2,12 +2,13 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 import type { TagColor } from "@/lib/colors";
-import { LABEL_WIDTH_PX, ROW_HEIGHT_PX } from "@/lib/layout";
+import { LABEL_WIDTH_PX, ROW_HEIGHT_PX, SLOT_WIDTH_PX } from "@/lib/layout";
 import { isSlotOverdue, type TimelineSlot } from "@/lib/time";
-import { isSlotFilled } from "@/lib/todo-helpers";
+import { findFilledBlock, isSlotFilled } from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
-import { SlotCell } from "./SlotCell";
+import { SlotCell, type SlotDragVisual } from "./SlotCell";
 
 type TodoRowProps = {
   todo: Todo;
@@ -18,6 +19,29 @@ type TodoRowProps = {
   getTagColor: (tag: string) => TagColor;
   onToggleSlot: (todoId: string, slotStartIso: string) => void;
   onComplete: (todoId: string) => void;
+  onMoveBlock: (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => void;
+};
+
+/** 長押しでブロック移動モードへ入るまでの保持時間(ms) */
+const LONG_PRESS_MS = 400;
+/** この距離(px)以上動いたら、長押しではなく横スクロール等の意図とみなしキャンセルする */
+const MOVE_CANCEL_PX = 8;
+
+type PressInfo = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  blockStart: number;
+  blockLength: number;
+  activated: boolean;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+type DragState = {
+  blockStart: number;
+  blockLength: number;
+  offsetSlots: number;
+  pointerId: number;
 };
 
 function DragHandleIcon() {
@@ -42,17 +66,117 @@ export function TodoRow({
   getTagColor,
   onToggleSlot,
   onComplete,
+  onMoveBlock,
 }: TodoRowProps) {
   const primaryColor = todo.tags[0] ? getTagColor(todo.tags[0]) : null;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: todo.id,
   });
 
+  const [dragState, setDragState] = useState<DragState | null>(null);
+  const pressRef = useRef<PressInfo | null>(null);
+  const suppressClickRef = useRef(false);
+
   const rowStyle = {
     transform: CSS.Translate.toString(transform),
     transition,
     zIndex: isDragging ? 40 : undefined,
   };
+
+  function clearPress() {
+    if (pressRef.current) clearTimeout(pressRef.current.timer);
+    pressRef.current = null;
+  }
+
+  function handleSlotPointerDown(index: number, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const block = findFilledBlock(todo.id, index, slots, timeline);
+    if (!block) return;
+
+    const pointerId = event.pointerId;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const targetEl = event.currentTarget;
+    const blockStart = block.startIndex;
+    const blockLength = block.endIndex - block.startIndex + 1;
+
+    const timer = setTimeout(() => {
+      if (!pressRef.current || pressRef.current.pointerId !== pointerId) return;
+      pressRef.current.activated = true;
+      try {
+        targetEl.setPointerCapture(pointerId);
+      } catch {
+        // 対象がすでに外れている等は無視する
+      }
+      setDragState({ blockStart, blockLength, offsetSlots: 0, pointerId });
+    }, LONG_PRESS_MS);
+
+    pressRef.current = { pointerId, startX, startY, blockStart, blockLength, activated: false, timer };
+  }
+
+  function handleSlotPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const press = pressRef.current;
+    if (!press || press.pointerId !== event.pointerId) return;
+
+    const deltaX = event.clientX - press.startX;
+    const deltaY = event.clientY - press.startY;
+
+    if (!press.activated) {
+      if (Math.abs(deltaX) > MOVE_CANCEL_PX || Math.abs(deltaY) > MOVE_CANCEL_PX) {
+        clearPress();
+      }
+      return;
+    }
+
+    event.preventDefault();
+    const rawOffset = Math.round(deltaX / SLOT_WIDTH_PX);
+    const maxStart = timeline.length - press.blockLength;
+    const clampedStart = Math.min(Math.max(press.blockStart + rawOffset, 0), maxStart);
+    const offsetSlots = clampedStart - press.blockStart;
+    setDragState((prev) => (prev && prev.pointerId === event.pointerId ? { ...prev, offsetSlots } : prev));
+  }
+
+  function commitDrag(pointerId: number) {
+    const current = dragState;
+    if (!current || current.pointerId !== pointerId) return;
+    if (current.offsetSlots !== 0) {
+      const oldIsos = timeline
+        .slice(current.blockStart, current.blockStart + current.blockLength)
+        .map((slot) => slot.start.toISOString());
+      const newStart = current.blockStart + current.offsetSlots;
+      const newIsos = timeline
+        .slice(newStart, newStart + current.blockLength)
+        .map((slot) => slot.start.toISOString());
+      onMoveBlock(todo.id, oldIsos, newIsos);
+    }
+    setDragState(null);
+  }
+
+  function handleSlotPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    const press = pressRef.current;
+    if (!press || press.pointerId !== event.pointerId) return;
+    if (press.activated) {
+      suppressClickRef.current = true;
+      commitDrag(press.pointerId);
+    }
+    clearPress();
+  }
+
+  function handleSlotPointerCancel(event: ReactPointerEvent<HTMLButtonElement>) {
+    const press = pressRef.current;
+    if (press && press.pointerId === event.pointerId) {
+      clearPress();
+      setDragState((current) => (current && current.pointerId === event.pointerId ? null : current));
+    }
+  }
+
+  function handleToggle(iso: string) {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    onToggleSlot(todo.id, iso);
+  }
 
   return (
     <div ref={setNodeRef} style={rowStyle} className={`flex ${isDragging ? "opacity-90" : ""}`}>
@@ -87,6 +211,22 @@ export function TodoRow({
         const iso = slot.start.toISOString();
         const filled = isSlotFilled(todo.id, iso, slots);
         const overdue = filled && isSlotOverdue(slot.start, now);
+
+        let dragVisual: SlotDragVisual = null;
+        if (dragState) {
+          const isSource =
+            slot.index >= dragState.blockStart &&
+            slot.index < dragState.blockStart + dragState.blockLength;
+          if (dragState.offsetSlots === 0) {
+            if (isSource) dragVisual = "source";
+          } else {
+            const ghostStart = dragState.blockStart + dragState.offsetSlots;
+            const isGhost = slot.index >= ghostStart && slot.index < ghostStart + dragState.blockLength;
+            if (isGhost) dragVisual = "ghost";
+            else if (isSource) dragVisual = "source";
+          }
+        }
+
         return (
           <SlotCell
             key={iso}
@@ -96,7 +236,12 @@ export function TodoRow({
             isCurrent={slot.index === currentIndex}
             color={primaryColor}
             label={`${todo.title} ${slot.label}`}
-            onToggle={() => onToggleSlot(todo.id, iso)}
+            dragVisual={dragVisual}
+            onToggle={() => handleToggle(iso)}
+            onSlotPointerDown={(event) => handleSlotPointerDown(slot.index, event)}
+            onSlotPointerMove={handleSlotPointerMove}
+            onSlotPointerUp={handleSlotPointerUp}
+            onSlotPointerCancel={handleSlotPointerCancel}
           />
         );
       })}

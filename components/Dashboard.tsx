@@ -142,6 +142,21 @@ export function Dashboard() {
     });
   }, []);
 
+  const handleMoveBlock = useCallback(
+    (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => {
+      setSlots((prev) => {
+        const oldSet = new Set(oldSlotIsos);
+        const kept = prev.filter((slot) => !(slot.todoId === todoId && oldSet.has(slot.slotStart)));
+        const moved = newSlotIsos.map((iso) => {
+          slotIdSeq.current += 1;
+          return { id: `slot-moved-${slotIdSeq.current}`, todoId, slotStart: iso };
+        });
+        return [...kept, ...moved];
+      });
+    },
+    [],
+  );
+
   if (!now) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
@@ -168,6 +183,7 @@ export function Dashboard() {
         onToggleSlot={handleToggleSlot}
         onComplete={handleComplete}
         onReorder={handleReorderActiveTodos}
+        onMoveBlock={handleMoveBlock}
       />
       <AddTodoForm existingTags={existingTags} onAdd={handleAddTodo} />
       {pendingUndo && <UndoToast title={pendingUndo.title} onUndo={handleUndo} />}
