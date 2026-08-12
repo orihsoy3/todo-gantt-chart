@@ -79,7 +79,7 @@ export function AddTodoForm({ existingTags, onAdd, isSaving }: AddTodoFormProps)
         value={title}
         disabled={isSaving}
         onChange={(event) => setTitle(event.target.value)}
-        placeholder="タイトル入力"
+        placeholder="ToDo入力"
         aria-label="ToDoのタイトル"
         className="h-11 min-w-[160px] flex-1 rounded-xl border border-line bg-surface-2 px-4 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
       />
