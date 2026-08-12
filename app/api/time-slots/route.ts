@@ -1,14 +1,13 @@
-import { NextResponse } from "next/server";
 import { unauthorizedUnlessAuthed } from "@/lib/auth/request";
+import { errorResponse, jsonResponse } from "@/lib/api-response";
 import {
   toTimeSlot,
   type TimeSlotRow,
 } from "@/lib/supabase/mappers";
+import { withSupabaseRetry } from "@/lib/supabase/retry";
 import { createServerClient } from "@/lib/supabase/server";
 
-function errorResponse(message: string, status = 400) {
-  return NextResponse.json({ error: message }, { status });
-}
+export const dynamic = "force-dynamic";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -38,11 +37,13 @@ export async function POST(request: Request) {
   const slotStart = normalizeDate(body.slotStart);
   if (!slotStart) return errorResponse("スロット日時が不正です");
 
-  const { data, error } = await createServerClient()
-    .from("time_slots")
-    .insert({ todo_id: body.todoId, slot_start: slotStart })
-    .select("id,todo_id,slot_start")
-    .single();
+  const { data, error } = await withSupabaseRetry(() =>
+    createServerClient()
+      .from("time_slots")
+      .insert({ todo_id: body.todoId, slot_start: slotStart })
+      .select("id,todo_id,slot_start")
+      .single(),
+  );
 
   if (error) {
     return errorResponse(
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json(toTimeSlot(data as TimeSlotRow), { status: 201 });
+  return jsonResponse(toTimeSlot(data as TimeSlotRow), { status: 201 });
 }
 
 export async function DELETE(request: Request) {
@@ -63,14 +64,16 @@ export async function DELETE(request: Request) {
   const slotStart = normalizeDate(searchParams.get("slotStart"));
   if (!todoId || !slotStart) return errorResponse("削除対象が不正です");
 
-  const { error } = await createServerClient()
-    .from("time_slots")
-    .delete()
-    .eq("todo_id", todoId)
-    .eq("slot_start", slotStart);
+  const { error } = await withSupabaseRetry(() =>
+    createServerClient()
+      .from("time_slots")
+      .delete()
+      .eq("todo_id", todoId)
+      .eq("slot_start", slotStart),
+  );
 
   if (error) return errorResponse(error.message, 500);
-  return NextResponse.json({ ok: true });
+  return jsonResponse({ ok: true });
 }
 
 export async function PATCH(request: Request) {
@@ -94,28 +97,30 @@ export async function PATCH(request: Request) {
   }
 
   const supabase = createServerClient();
-  const { error: deleteError } = await supabase
-    .from("time_slots")
-    .delete()
-    .eq("todo_id", body.todoId)
-    .in("slot_start", oldSlotStarts);
+  const { error: deleteError } = await withSupabaseRetry(() =>
+    supabase.from("time_slots").delete().eq("todo_id", body.todoId).in("slot_start", oldSlotStarts),
+  );
 
   if (deleteError) return errorResponse(deleteError.message, 500);
 
-  const { data, error: insertError } = await supabase
-    .from("time_slots")
-    .insert(newSlotStarts.map((slotStart) => ({ todo_id: body.todoId, slot_start: slotStart })))
-    .select("id,todo_id,slot_start");
+  const { data, error: insertError } = await withSupabaseRetry(() =>
+    supabase
+      .from("time_slots")
+      .insert(newSlotStarts.map((slotStart) => ({ todo_id: body.todoId, slot_start: slotStart })))
+      .select("id,todo_id,slot_start"),
+  );
 
   if (insertError) {
-    const { error: restoreError } = await supabase
-      .from("time_slots")
-      .insert(oldSlotStarts.map((slotStart) => ({ todo_id: body.todoId, slot_start: slotStart })));
+    const { error: restoreError } = await withSupabaseRetry(() =>
+      supabase
+        .from("time_slots")
+        .insert(oldSlotStarts.map((slotStart) => ({ todo_id: body.todoId, slot_start: slotStart }))),
+    );
     const detail = restoreError
       ? `${insertError.message}（元の配置の復元にも失敗しました: ${restoreError.message}）`
       : insertError.message;
     return errorResponse(detail, 500);
   }
 
-  return NextResponse.json((data as TimeSlotRow[]).map(toTimeSlot));
+  return jsonResponse((data as TimeSlotRow[]).map(toTimeSlot));
 }

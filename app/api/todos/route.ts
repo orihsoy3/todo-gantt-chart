@@ -1,16 +1,15 @@
-import { NextResponse } from "next/server";
 import { unauthorizedUnlessAuthed } from "@/lib/auth/request";
+import { errorResponse, jsonResponse } from "@/lib/api-response";
 import {
   toTimeSlot,
   toTodo,
   type TimeSlotRow,
   type TodoRow,
 } from "@/lib/supabase/mappers";
+import { withSupabaseRetry } from "@/lib/supabase/retry";
 import { createServerClient } from "@/lib/supabase/server";
 
-function errorResponse(message: string, status = 400) {
-  return NextResponse.json({ error: message }, { status });
-}
+export const dynamic = "force-dynamic";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -34,16 +33,20 @@ export async function GET(request: Request) {
 
   const supabase = createServerClient();
   const [todosResult, slotsResult] = await Promise.all([
-    supabase
-      .from("todos")
-      .select("id,title,tags,completed_at,created_at,sort_order")
-      .is("completed_at", null)
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("time_slots")
-      .select("id,todo_id,slot_start")
-      .gte("slot_start", new Date(from).toISOString())
-      .lt("slot_start", new Date(to).toISOString()),
+    withSupabaseRetry(() =>
+      supabase
+        .from("todos")
+        .select("id,title,tags,completed_at,created_at,sort_order")
+        .is("completed_at", null)
+        .order("sort_order", { ascending: true }),
+    ),
+    withSupabaseRetry(() =>
+      supabase
+        .from("time_slots")
+        .select("id,todo_id,slot_start")
+        .gte("slot_start", new Date(from).toISOString())
+        .lt("slot_start", new Date(to).toISOString()),
+    ),
   ]);
 
   if (todosResult.error) {
@@ -59,7 +62,7 @@ export async function GET(request: Request) {
     .filter((slot) => activeIds.has(slot.todo_id))
     .map(toTimeSlot);
 
-  return NextResponse.json({ todos, slots });
+  return jsonResponse({ todos, slots });
 }
 
 export async function POST(request: Request) {
@@ -78,24 +81,23 @@ export async function POST(request: Request) {
   if (title.length > 500) return errorResponse("タイトルが長すぎます");
 
   const supabase = createServerClient();
-  const { data: lastTodo, error: orderError } = await supabase
-    .from("todos")
-    .select("sort_order")
-    .order("sort_order", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data: lastTodo, error: orderError } = await withSupabaseRetry(() =>
+    supabase.from("todos").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle(),
+  );
 
   if (orderError) return errorResponse(orderError.message, 500);
 
   const sortOrder = (typeof lastTodo?.sort_order === "number" ? lastTodo.sort_order : 0) + 1;
-  const { data, error } = await supabase
-    .from("todos")
-    .insert({ title, tags: Array.from(new Set(tags.filter(Boolean))), sort_order: sortOrder })
-    .select("id,title,tags,completed_at,created_at,sort_order")
-    .single();
+  const { data, error } = await withSupabaseRetry(() =>
+    supabase
+      .from("todos")
+      .insert({ title, tags: Array.from(new Set(tags.filter(Boolean))), sort_order: sortOrder })
+      .select("id,title,tags,completed_at,created_at,sort_order")
+      .single(),
+  );
 
   if (error) return errorResponse(error.message, 500);
-  return NextResponse.json(toTodo(data as TodoRow), { status: 201 });
+  return jsonResponse(toTodo(data as TodoRow), { status: 201 });
 }
 
 export async function PATCH(request: Request) {
@@ -114,15 +116,17 @@ export async function PATCH(request: Request) {
     }
 
     const completedAt = body.completedAt ? new Date(body.completedAt).toISOString() : null;
-    const { data, error } = await supabase
-      .from("todos")
-      .update({ completed_at: completedAt })
-      .eq("id", body.id)
-      .select("id,title,tags,completed_at,created_at,sort_order")
-      .single();
+    const { data, error } = await withSupabaseRetry(() =>
+      supabase
+        .from("todos")
+        .update({ completed_at: completedAt })
+        .eq("id", body.id)
+        .select("id,title,tags,completed_at,created_at,sort_order")
+        .single(),
+    );
 
     if (error) return errorResponse(error.message, error.code === "PGRST116" ? 404 : 500);
-    return NextResponse.json(toTodo(data as TodoRow));
+    return jsonResponse(toTodo(data as TodoRow));
   }
 
   if (body.action === "reorder" && Array.isArray(body.items)) {
@@ -136,12 +140,14 @@ export async function PATCH(request: Request) {
 
     const results = await Promise.all(
       items.map((item) =>
-        supabase.from("todos").update({ sort_order: item.sortOrder }).eq("id", item.id),
+        withSupabaseRetry(() =>
+          supabase.from("todos").update({ sort_order: item.sortOrder }).eq("id", item.id),
+        ),
       ),
     );
     const failed = results.find((result) => result.error);
     if (failed?.error) return errorResponse(failed.error.message, 500);
-    return NextResponse.json({ ok: true });
+    return jsonResponse({ ok: true });
   }
 
   return errorResponse("更新内容が不正です");
@@ -154,8 +160,10 @@ export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return errorResponse("Todo IDが必要です");
 
-  const { error } = await createServerClient().from("todos").delete().eq("id", id);
+  const { error } = await withSupabaseRetry(() =>
+    createServerClient().from("todos").delete().eq("id", id),
+  );
   if (error) return errorResponse(error.message, 500);
 
-  return NextResponse.json({ ok: true });
+  return jsonResponse({ ok: true });
 }

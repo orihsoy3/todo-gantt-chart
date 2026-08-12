@@ -18,5 +18,8 @@ function getCookieValue(request: Request, name: string): string | undefined {
 export async function unauthorizedUnlessAuthed(request: Request): Promise<NextResponse | null> {
   const token = getCookieValue(request, SESSION_COOKIE_NAME);
   if (await verifySessionToken(token)) return null;
-  return NextResponse.json({ error: "認証が必要です" }, { status: 401 });
+  return NextResponse.json(
+    { error: "認証が必要です" },
+    { status: 401, headers: { "Cache-Control": "no-store, max-age=0" } },
+  );
 }

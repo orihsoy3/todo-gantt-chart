@@ -31,7 +31,11 @@ type PendingUndo = {
 };
 
 function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Supabaseとの通信に失敗しました";
+  const message = error instanceof Error ? error.message : "Supabaseとの通信に失敗しました";
+  if (/JWT issued at future/i.test(message)) {
+    return "サーバー時刻のずれで一時的にデータ取得に失敗しました。再試行してください。";
+  }
+  return message;
 }
 
 export function Dashboard() {
@@ -43,6 +47,7 @@ export function Dashboard() {
   const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
   const [highlightedTodoId, setHighlightedTodoId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -62,7 +67,21 @@ export function Dashboard() {
     );
     setTodos(data.todos);
     setSlots(data.slots);
+    setHasLoaded(true);
+    setErrorMessage(null);
   }, []);
+
+  const handleRetryLoad = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      await refreshData(new Date());
+    } catch (error: unknown) {
+      setErrorMessage(getErrorMessage(error));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [refreshData]);
 
   useEffect(() => {
     // "now"に依存する初期状態はサーバー/クライアントで値がズレるため、
@@ -165,19 +184,25 @@ export function Dashboard() {
   );
 
   const handleAddTodo = useCallback(async (title: string, tags: string[]) => {
-    setErrorMessage(null);
     setIsAdding(true);
     try {
       const saved = await createTodo(title, tags);
-      setTodos((prev) => [...prev, saved]);
+      // 初回読み込み失敗後に追加だけ成功すると、DB上の既存行が見えないままになる。
+      // 追加後は必ずサーバー状態へ同期する。
+      try {
+        await refreshData(new Date());
+      } catch {
+        setTodos((prev) => (prev.some((todo) => todo.id === saved.id) ? prev : [...prev, saved]));
+      }
       setHighlightedTodoId(saved.id);
+      setErrorMessage(null);
     } catch (error) {
       setErrorMessage(getErrorMessage(error));
       throw error;
     } finally {
       setIsAdding(false);
     }
-  }, []);
+  }, [refreshData]);
 
   const handleComplete = useCallback(
     async (todoId: string) => {
@@ -310,7 +335,18 @@ export function Dashboard() {
           role="alert"
           className="flex items-center justify-between gap-3 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200"
         >
-          <span>{errorMessage}</span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <span>{errorMessage}</span>
+            {!hasLoaded && (
+              <button
+                type="button"
+                onClick={() => void handleRetryLoad()}
+                className="rounded-lg border border-red-300/40 px-3 py-1 text-xs font-medium text-red-100 hover:bg-red-400/10"
+              >
+                再読み込み
+              </button>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
