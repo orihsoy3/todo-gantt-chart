@@ -23,6 +23,12 @@ export type GanttBoardHandle = {
   scrollToNow: () => void;
 };
 
+/**
+ * 「今」ボタン押下時、現在時刻の線を表示領域のどの位置に置くか(0=左端、1=右端)。
+ * 過去より未来を多めに見せたいので、中央(0.5)よりやや左寄りにする。
+ */
+const NOW_LINE_POSITION_RATIO = 0.35;
+
 type GanttBoardProps = {
   todos: Todo[];
   timeline: TimelineSlot[];
@@ -71,8 +77,11 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
     scrollToNow: () => {
       const el = scrollRef.current;
       if (!el) return;
+      // 左側はsticky列(LABEL_WIDTH_PX)に隠れて時間軸が見えないため、
+      // 実際にスロットが見える幅(usableWidth)を基準に位置を計算する。
+      const usableWidth = Math.max(el.clientWidth - LABEL_WIDTH_PX, SLOT_WIDTH_PX);
       const target =
-        currentIndex * SLOT_WIDTH_PX - el.clientWidth / 2 + SLOT_WIDTH_PX / 2;
+        (currentIndex + 0.5) * SLOT_WIDTH_PX - usableWidth * NOW_LINE_POSITION_RATIO;
       el.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
     },
   }));
@@ -119,7 +128,12 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
 
           {/* ToDo行(ドラッグで並べ替え可能) */}
           <div className="relative">
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+              autoScroll={{ threshold: { x: 0, y: 0.2 } }}
+            >
               <SortableContext
                 items={todos.map((todo) => todo.id)}
                 strategy={verticalListSortingStrategy}
