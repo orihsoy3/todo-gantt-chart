@@ -33,10 +33,22 @@ type GanttBoardProps = {
   onToggleSlot: (todoId: string, slotStartIso: string) => void;
   onComplete: (todoId: string) => void;
   onReorder: (newOrder: Todo[]) => void;
+  onMoveBlock: (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => void;
 };
 
 export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function GanttBoard(
-  { todos, timeline, slots, now, currentIndex, getTagColor, onToggleSlot, onComplete, onReorder },
+  {
+    todos,
+    timeline,
+    slots,
+    now,
+    currentIndex,
+    getTagColor,
+    onToggleSlot,
+    onComplete,
+    onReorder,
+    onMoveBlock,
+  },
   ref,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -74,7 +86,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
   return (
     <section className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="flex items-center justify-between px-4 pt-3 text-xs text-muted sm:px-5">
-        <span>タイムライン(30分刻み・今日+明日)</span>
+        <span>タイムライン(30分刻み・今日+明日)。塗りマスを長押しするとまとめてスライドできます</span>
         <span className="flex items-center gap-1">
           横にスクロールできます
           <span aria-hidden>→</span>
@@ -123,6 +135,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
                     getTagColor={getTagColor}
                     onToggleSlot={onToggleSlot}
                     onComplete={onComplete}
+                    onMoveBlock={onMoveBlock}
                   />
                 ))}
               </SortableContext>

@@ -54,6 +54,14 @@ body {
   );
 }
 
+/* 長押しでのブロック移動中に、iOSのコールアウトメニューやテキスト選択が誤発火しないようにする */
+.slot-cell {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-x pan-y;
+}
+
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
