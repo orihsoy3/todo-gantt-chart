@@ -29,6 +29,7 @@ export function createMockData(now: Date): MockData {
       tags: ["仕事"],
       completedAt: null,
       createdAt: new Date(now.getTime() - 26 * 3_600_000).toISOString(),
+      sortOrder: 1,
     },
     {
       id: "todo-2",
@@ -36,6 +37,7 @@ export function createMockData(now: Date): MockData {
       tags: ["会議"],
       completedAt: null,
       createdAt: new Date(now.getTime() - 5 * 3_600_000).toISOString(),
+      sortOrder: 2,
     },
     {
       id: "todo-3",
@@ -43,6 +45,7 @@ export function createMockData(now: Date): MockData {
       tags: ["プライベート", "健康"],
       completedAt: null,
       createdAt: new Date(now.getTime() - 3 * 3_600_000).toISOString(),
+      sortOrder: 3,
     },
     {
       id: "todo-4",
@@ -50,6 +53,7 @@ export function createMockData(now: Date): MockData {
       tags: ["仕事"],
       completedAt: null,
       createdAt: now.toISOString(),
+      sortOrder: 4,
     },
   ];
 

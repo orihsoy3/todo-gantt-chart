@@ -7,7 +7,7 @@ todos:
     status: done
   - id: supabase-setup
     content: Supabaseプロジェクトを作成し、todos(completed_at含む)/time_slotsテーブル・インデックス・RLSポリシー・環境変数を設定する。スキーマはSupabase CLIのmigrationとしてリポジトリにコミットする
-    status: pending
+    status: in_progress
   - id: auth-gate
     content: パスコードログインページ、HMAC署名付きCookieの発行・検証、ログインAPIへの簡易レート制限、middlewareによるアクセスゲートを実装する
     status: pending
@@ -58,6 +58,8 @@ isProject: false
 > 追記: Phase1(画面土台)の実機確認フィードバックを踏まえ、AddTodoFormをタイムライン下部へ配置し、ToDo行を`@dnd-kit`でドラッグ&ドロップ並べ替えできるようにする変更を追加しました(`todos`テーブルへの`sort_order`列追加が必要)。
 >
 > 追記2: タイムライン上で連続する塗りマス(ブロック)を長押しでまとめて横スライドできる機能を追加しました。個別スロットのON/OFFトグルに加え、すでに割り当て済みのブロックを丸ごと別の時間帯へ移動する操作をサポートします。
+>
+> 追記3: Phase1の追加ToDo後ハイライト/現在時刻への自動スクロールと`sortOrder`対応を完了しました。Supabase CLI設定・初回migration・環境変数テンプレートは作成済みで、ローカルDBへの適用確認(Docker/Podman)とリモートプロジェクトへの反映を残しています。
 
 ## 全体アーキテクチャ
 

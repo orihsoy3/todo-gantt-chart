@@ -5,6 +5,8 @@ export type Todo = {
   /** 論理削除(完了)日時。nullなら未完了。 */
   completedAt: string | null;
   createdAt: string;
+  /** GanttBoard上の表示順。小さい値ほど上に表示する。 */
+  sortOrder: number;
 };
 
 export type TimeSlotAssignment = {

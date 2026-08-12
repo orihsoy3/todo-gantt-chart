@@ -21,6 +21,7 @@ import { TodoRow } from "./TodoRow";
 
 export type GanttBoardHandle = {
   scrollToNow: () => void;
+  revealTodo: (todoId: string) => void;
 };
 
 /**
@@ -31,6 +32,7 @@ const NOW_LINE_POSITION_RATIO = 0.35;
 
 type GanttBoardProps = {
   todos: Todo[];
+  highlightedTodoId: string | null;
   timeline: TimelineSlot[];
   slots: TimeSlotAssignment[];
   now: Date;
@@ -45,6 +47,7 @@ type GanttBoardProps = {
 export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function GanttBoard(
   {
     todos,
+    highlightedTodoId,
     timeline,
     slots,
     now,
@@ -73,16 +76,35 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
     onReorder(arrayMove(todos, oldIndex, newIndex));
   };
 
+  const getNowScrollLeft = (el: HTMLDivElement) => {
+    // 左側はsticky列(LABEL_WIDTH_PX)に隠れて時間軸が見えないため、
+    // 実際にスロットが見える幅(usableWidth)を基準に位置を計算する。
+    const usableWidth = Math.max(el.clientWidth - LABEL_WIDTH_PX, SLOT_WIDTH_PX);
+    const target = (currentIndex + 0.5) * SLOT_WIDTH_PX - usableWidth * NOW_LINE_POSITION_RATIO;
+    return Math.max(0, target);
+  };
+
   useImperativeHandle(ref, () => ({
     scrollToNow: () => {
       const el = scrollRef.current;
       if (!el) return;
-      // 左側はsticky列(LABEL_WIDTH_PX)に隠れて時間軸が見えないため、
-      // 実際にスロットが見える幅(usableWidth)を基準に位置を計算する。
-      const usableWidth = Math.max(el.clientWidth - LABEL_WIDTH_PX, SLOT_WIDTH_PX);
-      const target =
-        (currentIndex + 0.5) * SLOT_WIDTH_PX - usableWidth * NOW_LINE_POSITION_RATIO;
-      el.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+      el.scrollTo({ left: getNowScrollLeft(el), behavior: "smooth" });
+    },
+    revealTodo: (todoId: string) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const row = Array.from(el.querySelectorAll<HTMLElement>("[data-todo-id]")).find(
+        (candidate) => candidate.dataset.todoId === todoId,
+      );
+      if (!row) return;
+
+      const rowRect = row.getBoundingClientRect();
+      const containerRect = el.getBoundingClientRect();
+      const targetTop = Math.max(
+        0,
+        el.scrollTop + rowRect.top - containerRect.top - ROW_HEIGHT_PX,
+      );
+      el.scrollTo({ left: getNowScrollLeft(el), top: targetTop, behavior: "smooth" });
     },
   }));
 
@@ -142,6 +164,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
                   <TodoRow
                     key={todo.id}
                     todo={todo}
+                    isHighlighted={todo.id === highlightedTodoId}
                     timeline={timeline}
                     slots={slots}
                     now={now}

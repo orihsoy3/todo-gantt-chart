@@ -29,6 +29,7 @@ export function Dashboard() {
   const [slots, setSlots] = useState<TimeSlotAssignment[]>([]);
   const [existingTags, setExistingTags] = useState<string[]>(TAG_PRESETS);
   const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
+  const [highlightedTodoId, setHighlightedTodoId] = useState<string | null>(null);
 
   const boardRef = useRef<GanttBoardHandle>(null);
   const slotIdSeq = useRef(0);
@@ -52,6 +53,20 @@ export function Dashboard() {
     if (now) boardRef.current?.scrollToNow();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now === null]);
+
+  useEffect(() => {
+    if (!highlightedTodoId) return;
+
+    const frameId = requestAnimationFrame(() => {
+      boardRef.current?.revealTodo(highlightedTodoId);
+    });
+    const timeoutId = setTimeout(() => setHighlightedTodoId(null), 1_800);
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      clearTimeout(timeoutId);
+    };
+  }, [highlightedTodoId]);
 
   useEffect(() => {
     return () => {
@@ -89,14 +104,20 @@ export function Dashboard() {
   }, []);
 
   const handleAddTodo = useCallback((title: string, tags: string[]) => {
-    const newTodo: Todo = {
-      id: `todo-${Date.now()}`,
-      title,
-      tags,
-      completedAt: null,
-      createdAt: new Date().toISOString(),
-    };
-    setTodos((prev) => [...prev, newTodo]);
+    const id = `todo-${Date.now()}`;
+    setTodos((prev) => {
+      const nextSortOrder = prev.reduce((max, todo) => Math.max(max, todo.sortOrder), 0) + 1;
+      const newTodo: Todo = {
+        id,
+        title,
+        tags,
+        completedAt: null,
+        createdAt: new Date().toISOString(),
+        sortOrder: nextSortOrder,
+      };
+      return [...prev, newTodo];
+    });
+    setHighlightedTodoId(id);
     if (tags.length > 0) {
       setExistingTags((prev) => Array.from(new Set([...prev, ...tags])));
     }
@@ -136,9 +157,18 @@ export function Dashboard() {
   }, []);
 
   const handleReorderActiveTodos = useCallback((newActiveOrder: Todo[]) => {
+    const availableSortOrders = newActiveOrder
+      .map((todo) => todo.sortOrder)
+      .sort((a, b) => a - b);
+    const nextSortOrderById = new Map(
+      newActiveOrder.map((todo, index) => [todo.id, availableSortOrders[index]]),
+    );
+
     setTodos((prev) => {
-      let i = 0;
-      return prev.map((todo) => (todo.completedAt === null ? newActiveOrder[i++] : todo));
+      return prev.map((todo) => {
+        const sortOrder = nextSortOrderById.get(todo.id);
+        return sortOrder === undefined ? todo : { ...todo, sortOrder };
+      });
     });
   }, []);
 
@@ -175,6 +205,7 @@ export function Dashboard() {
       <GanttBoard
         ref={boardRef}
         todos={activeTodos}
+        highlightedTodoId={highlightedTodoId}
         timeline={timeline}
         slots={slots}
         now={now}

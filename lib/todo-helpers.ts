@@ -2,7 +2,9 @@ import { formatTime, slotEnd, type TimelineSlot } from "./time";
 import type { TimeSlotAssignment, Todo } from "./types";
 
 export function getActiveTodos(todos: Todo[]): Todo[] {
-  return todos.filter((todo) => todo.completedAt === null);
+  return todos
+    .filter((todo) => todo.completedAt === null)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 export function getUsedTags(todos: Todo[]): string[] {

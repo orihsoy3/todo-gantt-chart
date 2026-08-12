@@ -12,6 +12,7 @@ import { SlotCell, type SlotDragVisual } from "./SlotCell";
 
 type TodoRowProps = {
   todo: Todo;
+  isHighlighted: boolean;
   timeline: TimelineSlot[];
   slots: TimeSlotAssignment[];
   now: Date;
@@ -59,6 +60,7 @@ function DragHandleIcon() {
 
 export function TodoRow({
   todo,
+  isHighlighted,
   timeline,
   slots,
   now,
@@ -179,10 +181,19 @@ export function TodoRow({
   }
 
   return (
-    <div ref={setNodeRef} style={rowStyle} className={`flex ${isDragging ? "opacity-90" : ""}`}>
+    <div
+      ref={setNodeRef}
+      data-todo-id={todo.id}
+      style={rowStyle}
+      className={`relative flex transition-shadow duration-500 ${
+        isDragging ? "opacity-90" : ""
+      } ${isHighlighted ? "z-20 ring-2 ring-inset ring-accent/80" : ""}`}
+    >
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-        className="sticky left-0 z-10 flex flex-none items-center gap-1 border-b border-r border-line bg-surface-2 px-2"
+        className={`sticky left-0 z-10 flex flex-none items-center gap-1 border-b border-r border-line px-2 transition-colors duration-500 ${
+          isHighlighted ? "bg-accent/20" : "bg-surface-2"
+        }`}
       >
         <button
           type="button"
