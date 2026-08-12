@@ -139,10 +139,16 @@ export function Dashboard() {
     [timeline, now],
   );
   const activeTodos = useMemo(() => getActiveTodos(todos), [todos]);
-  const existingTags = useMemo(
-    () => Array.from(new Set([...TAG_PRESETS, ...todos.flatMap((todo) => todo.tags)])),
-    [todos],
-  );
+  const existingTags = useMemo(() => {
+    // 新しく追加・使用したタグをサジェスト先頭へ。新しいToDoほど先に走査する。
+    const recentFirst = [...todos]
+      .sort((a, b) => {
+        const byCreated = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+        return byCreated !== 0 ? byCreated : b.sortOrder - a.sortOrder;
+      })
+      .flatMap((todo) => todo.tags);
+    return Array.from(new Set([...recentFirst, ...TAG_PRESETS]));
+  }, [todos]);
   const nowItems = useMemo(
     () => getNowPanelItems(todos, slots, timeline, currentIndex),
     [todos, slots, timeline, currentIndex],
