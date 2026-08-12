@@ -4,15 +4,16 @@ import { useId, useState } from "react";
 
 type AddTodoFormProps = {
   existingTags: string[];
-  onAdd: (title: string, tags: string[]) => void;
+  onAdd: (title: string, tags: string[]) => Promise<void>;
+  isSaving: boolean;
 };
 
-export function AddTodoForm({ existingTags, onAdd }: AddTodoFormProps) {
+export function AddTodoForm({ existingTags, onAdd, isSaving }: AddTodoFormProps) {
   const [title, setTitle] = useState("");
   const [tagInput, setTagInput] = useState("");
   const datalistId = useId();
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return;
@@ -22,9 +23,13 @@ export function AddTodoForm({ existingTags, onAdd }: AddTodoFormProps) {
       .map((tag) => tag.trim())
       .filter(Boolean);
 
-    onAdd(trimmedTitle, tags);
-    setTitle("");
-    setTagInput("");
+    try {
+      await onAdd(trimmedTitle, tags);
+      setTitle("");
+      setTagInput("");
+    } catch {
+      // Dashboard側にエラーを表示し、入力内容は再試行できるよう残す。
+    }
   };
 
   return (
@@ -35,6 +40,7 @@ export function AddTodoForm({ existingTags, onAdd }: AddTodoFormProps) {
       <input
         type="text"
         value={title}
+        disabled={isSaving}
         onChange={(event) => setTitle(event.target.value)}
         placeholder="タイトル入力"
         aria-label="ToDoのタイトル"
@@ -44,6 +50,7 @@ export function AddTodoForm({ existingTags, onAdd }: AddTodoFormProps) {
         type="text"
         list={datalistId}
         value={tagInput}
+        disabled={isSaving}
         onChange={(event) => setTagInput(event.target.value)}
         placeholder="タグ入力"
         aria-label="タグ(カンマ区切りで複数可)"
@@ -56,9 +63,10 @@ export function AddTodoForm({ existingTags, onAdd }: AddTodoFormProps) {
       </datalist>
       <button
         type="submit"
-        className="h-11 w-full flex-none rounded-xl bg-accent px-6 text-sm font-semibold text-canvas transition-colors hover:bg-indigo-300 sm:w-auto"
+        disabled={isSaving}
+        className="h-11 w-full flex-none rounded-xl bg-accent px-6 text-sm font-semibold text-canvas transition-colors hover:bg-indigo-300 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
       >
-        追加
+        {isSaving ? "保存中…" : "追加"}
       </button>
     </form>
   );

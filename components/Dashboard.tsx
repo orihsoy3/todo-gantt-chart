@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TAG_PRESETS, createMockData } from "@/lib/mock-data";
+import { TAG_PRESETS } from "@/lib/mock-data";
+import {
+  createTimeSlot,
+  createTodo,
+  loadDashboard,
+  moveTimeSlots,
+  removeTimeSlot,
+  saveTodoOrder,
+  setTodoCompletion,
+} from "@/lib/persistence-api";
 import { buildTimeline, getCurrentSlotIndex } from "@/lib/time";
 import { getActiveTodos, getNowPanelItems } from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
@@ -21,38 +30,69 @@ type PendingUndo = {
   timeoutId: ReturnType<typeof setTimeout>;
 };
 
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Supabaseとの通信に失敗しました";
+}
+
 export function Dashboard() {
   // "now"はサーバー/クライアントで値がズレるとhydration不整合になるため、
   // マウント前はnullのままにし、クライアントでのマウント後に確定させる。
   const [now, setNow] = useState<Date | null>(null);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [slots, setSlots] = useState<TimeSlotAssignment[]>([]);
-  const [existingTags, setExistingTags] = useState<string[]>(TAG_PRESETS);
   const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
   const [highlightedTodoId, setHighlightedTodoId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isAdding, setIsAdding] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const boardRef = useRef<GanttBoardHandle>(null);
   const slotIdSeq = useRef(0);
   const { getTagColor } = useTagColorRegistry(todos);
 
+  const refreshData = useCallback(async (at: Date) => {
+    const loadTimeline = buildTimeline(at);
+    const firstSlot = loadTimeline[0];
+    const lastSlot = loadTimeline[loadTimeline.length - 1];
+    if (!firstSlot || !lastSlot) return;
+
+    const data = await loadDashboard(
+      firstSlot.start.toISOString(),
+      new Date(lastSlot.start.getTime() + 30 * 60_000).toISOString(),
+    );
+    setTodos(data.todos);
+    setSlots(data.slots);
+  }, []);
+
   useEffect(() => {
     // "now"に依存する初期状態はサーバー/クライアントで値がズレるため、
     // あえてマウント後に確定させてhydration不整合を避けている(意図的なパターン)。
     const initialNow = new Date();
-    const initialData = createMockData(initialNow);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setNow(initialNow);
-    setTodos(initialData.todos);
-    setSlots(initialData.slots);
+    let active = true;
+    refreshData(initialNow)
+      .catch((error: unknown) => {
+        if (active) setErrorMessage(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
 
     const timer = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [refreshData]);
 
   useEffect(() => {
-    if (now) boardRef.current?.scrollToNow();
+    if (now && !isLoading) {
+      const frameId = requestAnimationFrame(() => boardRef.current?.scrollToNow());
+      return () => cancelAnimationFrame(frameId);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now === null]);
+  }, [isLoading, now === null]);
 
   useEffect(() => {
     if (!highlightedTodoId) return;
@@ -80,59 +120,86 @@ export function Dashboard() {
     [timeline, now],
   );
   const activeTodos = useMemo(() => getActiveTodos(todos), [todos]);
+  const existingTags = useMemo(
+    () => Array.from(new Set([...TAG_PRESETS, ...todos.flatMap((todo) => todo.tags)])),
+    [todos],
+  );
   const nowItems = useMemo(
     () => getNowPanelItems(todos, slots, timeline, currentIndex),
     [todos, slots, timeline, currentIndex],
   );
 
-  const handleToggleSlot = useCallback((todoId: string, slotStartIso: string) => {
-    setSlots((prev) => {
-      const exists = prev.some(
+  const handleToggleSlot = useCallback(
+    async (todoId: string, slotStartIso: string) => {
+      setErrorMessage(null);
+      const existing = slots.find(
         (slot) => slot.todoId === todoId && slot.slotStart === slotStartIso,
       );
-      if (exists) {
-        return prev.filter(
-          (slot) => !(slot.todoId === todoId && slot.slotStart === slotStartIso),
-        );
-      }
-      slotIdSeq.current += 1;
-      return [
-        ...prev,
-        { id: `slot-new-${slotIdSeq.current}`, todoId, slotStart: slotStartIso },
-      ];
-    });
-  }, []);
 
-  const handleAddTodo = useCallback((title: string, tags: string[]) => {
-    const id = `todo-${Date.now()}`;
-    setTodos((prev) => {
-      const nextSortOrder = prev.reduce((max, todo) => Math.max(max, todo.sortOrder), 0) + 1;
-      const newTodo: Todo = {
-        id,
-        title,
-        tags,
-        completedAt: null,
-        createdAt: new Date().toISOString(),
-        sortOrder: nextSortOrder,
-      };
-      return [...prev, newTodo];
-    });
-    setHighlightedTodoId(id);
-    if (tags.length > 0) {
-      setExistingTags((prev) => Array.from(new Set([...prev, ...tags])));
+      if (existing) {
+        setSlots((prev) => prev.filter((slot) => slot.id !== existing.id));
+        try {
+          await removeTimeSlot(todoId, slotStartIso);
+        } catch (error) {
+          setSlots((prev) =>
+            prev.some((slot) => slot.id === existing.id) ? prev : [...prev, existing],
+          );
+          setErrorMessage(getErrorMessage(error));
+        }
+        return;
+      }
+
+      slotIdSeq.current += 1;
+      const temporaryId = `slot-pending-${slotIdSeq.current}`;
+      const temporarySlot = { id: temporaryId, todoId, slotStart: slotStartIso };
+      setSlots((prev) => [...prev, temporarySlot]);
+      try {
+        const saved = await createTimeSlot(todoId, slotStartIso);
+        setSlots((prev) => prev.map((slot) => (slot.id === temporaryId ? saved : slot)));
+      } catch (error) {
+        setSlots((prev) => prev.filter((slot) => slot.id !== temporaryId));
+        setErrorMessage(getErrorMessage(error));
+      }
+    },
+    [slots],
+  );
+
+  const handleAddTodo = useCallback(async (title: string, tags: string[]) => {
+    setErrorMessage(null);
+    setIsAdding(true);
+    try {
+      const saved = await createTodo(title, tags);
+      setTodos((prev) => [...prev, saved]);
+      setHighlightedTodoId(saved.id);
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+      throw error;
+    } finally {
+      setIsAdding(false);
     }
   }, []);
 
   const handleComplete = useCallback(
-    (todoId: string) => {
+    async (todoId: string) => {
       const target = todos.find((item) => item.id === todoId);
       if (!target) return;
 
+      setErrorMessage(null);
+      const completedAt = new Date().toISOString();
       setTodos((prev) =>
         prev.map((item) =>
-          item.id === todoId ? { ...item, completedAt: new Date().toISOString() } : item,
+          item.id === todoId ? { ...item, completedAt } : item,
         ),
       );
+
+      try {
+        const saved = await setTodoCompletion(todoId, completedAt);
+        setTodos((prev) => prev.map((item) => (item.id === todoId ? saved : item)));
+      } catch (error) {
+        setTodos((prev) => prev.map((item) => (item.id === todoId ? target : item)));
+        setErrorMessage(getErrorMessage(error));
+        return;
+      }
 
       setPendingUndo((prevPending) => {
         if (prevPending) clearTimeout(prevPending.timeoutId);
@@ -145,49 +212,86 @@ export function Dashboard() {
     [todos],
   );
 
-  const handleUndo = useCallback(() => {
-    setPendingUndo((current) => {
-      if (!current) return current;
-      clearTimeout(current.timeoutId);
-      setTodos((prev) =>
-        prev.map((item) => (item.id === current.todoId ? { ...item, completedAt: null } : item)),
-      );
-      return null;
-    });
-  }, []);
-
-  const handleReorderActiveTodos = useCallback((newActiveOrder: Todo[]) => {
-    const availableSortOrders = newActiveOrder
-      .map((todo) => todo.sortOrder)
-      .sort((a, b) => a - b);
-    const nextSortOrderById = new Map(
-      newActiveOrder.map((todo, index) => [todo.id, availableSortOrders[index]]),
+  const handleUndo = useCallback(async () => {
+    if (!pendingUndo) return;
+    const { todoId, timeoutId } = pendingUndo;
+    clearTimeout(timeoutId);
+    setPendingUndo(null);
+    setErrorMessage(null);
+    setTodos((prev) =>
+      prev.map((item) => (item.id === todoId ? { ...item, completedAt: null } : item)),
     );
 
-    setTodos((prev) => {
-      return prev.map((todo) => {
+    try {
+      const saved = await setTodoCompletion(todoId, null);
+      setTodos((prev) => prev.map((item) => (item.id === todoId ? saved : item)));
+    } catch (error) {
+      setTodos((prev) =>
+        prev.map((item) =>
+          item.id === todoId ? { ...item, completedAt: new Date().toISOString() } : item,
+        ),
+      );
+      setErrorMessage(getErrorMessage(error));
+    }
+  }, [pendingUndo]);
+
+  const handleReorderActiveTodos = useCallback(
+    async (newActiveOrder: Todo[]) => {
+      const availableSortOrders = newActiveOrder
+        .map((todo) => todo.sortOrder)
+        .sort((a, b) => a - b);
+      const nextSortOrderById = new Map(
+        newActiveOrder.map((todo, index) => [todo.id, availableSortOrders[index]]),
+      );
+      const reordered = todos.map((todo) => {
         const sortOrder = nextSortOrderById.get(todo.id);
         return sortOrder === undefined ? todo : { ...todo, sortOrder };
       });
-    });
-  }, []);
 
-  const handleMoveBlock = useCallback(
-    (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => {
-      setSlots((prev) => {
-        const oldSet = new Set(oldSlotIsos);
-        const kept = prev.filter((slot) => !(slot.todoId === todoId && oldSet.has(slot.slotStart)));
-        const moved = newSlotIsos.map((iso) => {
-          slotIdSeq.current += 1;
-          return { id: `slot-moved-${slotIdSeq.current}`, todoId, slotStart: iso };
-        });
-        return [...kept, ...moved];
-      });
+      setErrorMessage(null);
+      setTodos(reordered);
+      try {
+        await saveTodoOrder(
+          newActiveOrder.map((todo) => ({
+            id: todo.id,
+            sortOrder: nextSortOrderById.get(todo.id) ?? todo.sortOrder,
+          })),
+        );
+      } catch (error) {
+        setErrorMessage(getErrorMessage(error));
+        await refreshData(new Date()).catch(() => setTodos(todos));
+      }
     },
-    [],
+    [refreshData, todos],
   );
 
-  if (!now) {
+  const handleMoveBlock = useCallback(
+    async (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => {
+      const beforeMove = slots;
+      const oldSet = new Set(oldSlotIsos);
+      const kept = slots.filter(
+        (slot) => !(slot.todoId === todoId && oldSet.has(slot.slotStart)),
+      );
+      const moved = newSlotIsos.map((iso) => {
+        slotIdSeq.current += 1;
+        return { id: `slot-moving-${slotIdSeq.current}`, todoId, slotStart: iso };
+      });
+
+      setErrorMessage(null);
+      setSlots([...kept, ...moved]);
+      try {
+        const saved = await moveTimeSlots(todoId, oldSlotIsos, newSlotIsos);
+        const movingIds = new Set(moved.map((slot) => slot.id));
+        setSlots((prev) => [...prev.filter((slot) => !movingIds.has(slot.id)), ...saved]);
+      } catch (error) {
+        setSlots(beforeMove);
+        setErrorMessage(getErrorMessage(error));
+      }
+    },
+    [slots],
+  );
+
+  if (!now || isLoading) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
         <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
@@ -201,6 +305,22 @@ export function Dashboard() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
       <Header now={now} onScrollToNow={() => boardRef.current?.scrollToNow()} />
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200"
+        >
+          <span>{errorMessage}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMessage(null)}
+            aria-label="エラーを閉じる"
+            className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-red-400/10"
+          >
+            ×
+          </button>
+        </div>
+      )}
       <NowPanel items={nowItems} getTagColor={getTagColor} onComplete={handleComplete} />
       <GanttBoard
         ref={boardRef}
@@ -216,7 +336,7 @@ export function Dashboard() {
         onReorder={handleReorderActiveTodos}
         onMoveBlock={handleMoveBlock}
       />
-      <AddTodoForm existingTags={existingTags} onAdd={handleAddTodo} />
+      <AddTodoForm existingTags={existingTags} onAdd={handleAddTodo} isSaving={isAdding} />
       {pendingUndo && <UndoToast title={pendingUndo.title} onUndo={handleUndo} />}
     </div>
   );

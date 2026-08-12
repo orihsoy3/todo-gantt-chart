@@ -4,7 +4,7 @@
 
 ## 現在の実装状況
 
-Phase 1(画面土台)まで実装済み。仮データ(`lib/mock-data.ts`)を用いて、ヘッダー・ToDo追加フォーム・今やることパネル・タイムライン(GanttBoard)をPC/モバイルで確認できる。Supabaseのローカル設定と初回migrationは用意済みだが、アプリ接続・認証・Route Handler・Realtime同期は未実装で、状態はブラウザのメモリ上のみ(リロードで初期化される)。
+画面土台とSupabase永続化を実装済み。Todoの追加・完了/未完了・並び替えと、タイムラインのマス変更・ブロック移動はRoute Handler経由で保存される。Realtime同期とパスコード認証は未実装。
 
 ## セットアップ
 
@@ -26,10 +26,15 @@ npm run db:reset
 npm run db:status
 ```
 
-`npm run db:status`に表示されたURL・anon key・service role keyを`.env.example`にならって
-`.env.local`へ設定する。service role keyはサーバー専用で、ブラウザへ公開しない。
+環境変数は`.env.example`を参考に`.env.local`へ設定する。
 
-リモートプロジェクトへ反映する場合は、Supabaseでプロジェクトを作成したあとに次を実行する。
+- `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — ブラウザ向け（Realtime読み取り専用）
+- `SUPABASE_SECRET_KEY` — サーバー専用（Route Handlerからの書き込み用）。`NEXT_PUBLIC_`を付けず、ブラウザへ公開しない
+
+ローカルSupabaseを使う場合は`npm run db:status`のURLとキーを設定する。リモートプロジェクトでは
+Dashboardの **Settings > API Keys** から publishable / secret キーを取得する（旧 anon / service_role は使わない）。
+
+リモートへスキーマを反映する場合:
 
 ```bash
 npx supabase login
@@ -39,6 +44,11 @@ npx supabase db push
 
 本番の環境変数にはリモートプロジェクトの値を設定する。Supabase無料プランは未使用期間が
 続くとプロジェクトが一時停止する場合があるため、再開直後は接続可能になるまで待つ。
+
+書き込み用Route Handlerは`lib/supabase/server.ts`のサーバー専用クライアントだけを使用し、
+`SUPABASE_SECRET_KEY`をブラウザへ渡さない。RLSではpublishable key（anon相当）にSELECTのみを
+許可している。現時点ではRoute Handlerの利用者認証は未実装のため、公開デプロイ前に計画済みの
+パスコードCookie検証を追加すること。
 
 ## ドキュメント
 
