@@ -44,6 +44,34 @@ type GanttBoardProps = {
   onMoveBlock: (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => void;
 };
 
+function TimeAxisRow({
+  timeline,
+  stickyClass,
+}: {
+  timeline: TimelineSlot[];
+  stickyClass: string;
+}) {
+  return (
+    <div className={`flex bg-surface-2 ${stickyClass}`}>
+      <div
+        style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
+        className="sticky left-0 z-30 flex-none border-b border-r border-line bg-surface-2"
+      />
+      {timeline.map((slot) => (
+        <div
+          key={slot.start.toISOString()}
+          style={{ width: SLOT_WIDTH_PX, height: ROW_HEIGHT_PX }}
+          className={`flex flex-none items-center justify-center border-b border-line text-[11px] text-muted ${
+            slot.isHourStart ? "border-l-2 border-l-line-strong font-medium text-ink" : ""
+          } ${slot.isNewDay ? "bg-accent/10 text-indigo-200" : ""}`}
+        >
+          {slot.isHourStart ? slot.label : ""}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function GanttBoard(
   {
     todos,
@@ -116,9 +144,11 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
 
   return (
     <section className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
-      <div className="flex items-center justify-between px-4 pt-3 text-xs text-muted sm:px-5">
-        <span>タイムライン(30分刻み・今日+明日)。塗りマスを長押しするとまとめてスライドできます</span>
-        <span className="flex items-center gap-1">
+      <div className="flex items-center justify-between gap-3 px-4 pt-3 text-xs text-muted sm:px-5">
+        <span>
+          タイムライン(30分刻み・今日+明日)。塗りマスを長押しするとまとめてスライドできます(スマホも長押し)
+        </span>
+        <span className="flex flex-none items-center gap-1">
           横にスクロールできます
           <span aria-hidden>→</span>
         </span>
@@ -129,26 +159,8 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
         style={{ maxHeight: 12 * ROW_HEIGHT_PX }}
       >
         <div className="relative w-max">
-          {/* ヘッダー行: 時刻ラベル(sticky top) */}
-          <div className="sticky top-0 z-20 flex bg-surface-2">
-            <div
-              style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-              className="sticky left-0 z-30 flex-none border-b border-r border-line bg-surface-2"
-            />
-            {timeline.map((slot) => (
-              <div
-                key={slot.start.toISOString()}
-                style={{ width: SLOT_WIDTH_PX, height: ROW_HEIGHT_PX }}
-                className={`flex flex-none items-center justify-center border-b border-line text-[11px] text-muted ${
-                  slot.isHourStart ? "border-l border-l-line font-medium text-ink" : ""
-                } ${slot.isNewDay ? "bg-accent/10 text-indigo-200" : ""}`}
-              >
-                {slot.isHourStart ? slot.label : ""}
-              </div>
-            ))}
-          </div>
+          <TimeAxisRow timeline={timeline} stickyClass="sticky top-0 z-20" />
 
-          {/* ToDo行(ドラッグで並べ替え可能) */}
           <div className="relative">
             <DndContext
               sensors={sensors}
@@ -177,13 +189,14 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
                 ))}
               </SortableContext>
             </DndContext>
-            {/* 現在時刻の線 */}
             <div
               className="pointer-events-none absolute top-0 bottom-0 z-10 border-l-2 border-dashed border-sky-400"
               style={{ left: LABEL_WIDTH_PX + nowLinePx }}
               aria-hidden
             />
           </div>
+
+          <TimeAxisRow timeline={timeline} stickyClass="sticky bottom-0 z-20" />
         </div>
       </div>
       <TagLegend tags={usedTags} getTagColor={getTagColor} />

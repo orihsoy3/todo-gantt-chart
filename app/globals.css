@@ -21,6 +21,7 @@
   --color-surface: var(--card);
   --color-surface-2: var(--card-2);
   --color-line: var(--border);
+  --color-line-strong: #4a5a7a;
   --color-ink: var(--text);
   --color-muted: var(--muted);
   --color-accent: var(--indigo);
@@ -60,6 +61,15 @@ body {
   -webkit-user-select: none;
   user-select: none;
   touch-action: pan-x pan-y;
+}
+
+/* 塗りマスはブラウザのパンを止め、タップ長押し→スライドを優先する(空マスからは従来どおりスクロール可) */
+.slot-cell-filled {
+  touch-action: none;
+}
+
+.slot-cell-dragging {
+  cursor: grabbing;
 }
 
 .scrollbar-thin {

@@ -24,6 +24,10 @@ export function TagLegend({ tags, getTagColor }: TagLegendProps) {
         時間を過ぎたのに未完了
       </span>
       <span className="flex items-center gap-2">
+        <span className="h-3 w-3 rounded-sm bg-amber-400/25" />
+        今日+明日に未割当
+      </span>
+      <span className="flex items-center gap-2">
         <span className="h-3 w-0 border-l-2 border-dashed border-sky-400" />
         今の時刻の線
       </span>

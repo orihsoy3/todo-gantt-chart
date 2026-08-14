@@ -12,7 +12,7 @@ import {
   setTodoCompletion,
 } from "@/lib/persistence-api";
 import { buildTimeline, getCurrentSlotIndex } from "@/lib/time";
-import { getActiveTodos, getNowPanelItems } from "@/lib/todo-helpers";
+import { getActiveTodos, getNowPanelItems, isSameSlotStart } from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
 import { useTagColorRegistry } from "@/lib/use-tag-color-registry";
 import { AddTodoForm } from "./AddTodoForm";
@@ -158,7 +158,7 @@ export function Dashboard() {
     async (todoId: string, slotStartIso: string) => {
       setErrorMessage(null);
       const existing = slots.find(
-        (slot) => slot.todoId === todoId && slot.slotStart === slotStartIso,
+        (slot) => slot.todoId === todoId && isSameSlotStart(slot.slotStart, slotStartIso),
       );
 
       if (existing) {
@@ -299,9 +299,12 @@ export function Dashboard() {
   const handleMoveBlock = useCallback(
     async (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => {
       const beforeMove = slots;
-      const oldSet = new Set(oldSlotIsos);
       const kept = slots.filter(
-        (slot) => !(slot.todoId === todoId && oldSet.has(slot.slotStart)),
+        (slot) =>
+          !(
+            slot.todoId === todoId &&
+            oldSlotIsos.some((iso) => isSameSlotStart(slot.slotStart, iso))
+          ),
       );
       const moved = newSlotIsos.map((iso) => {
         slotIdSeq.current += 1;

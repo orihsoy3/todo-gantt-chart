@@ -6,6 +6,9 @@ import { ROW_HEIGHT_PX, SLOT_WIDTH_PX } from "@/lib/layout";
 
 export type SlotDragVisual = "source" | "ghost" | null;
 
+/** タグ未設定のToDoでも塗りが分かるよう、中立色で埋める */
+const UNTAGGED_FILL = "bg-slate-400/35";
+
 type SlotCellProps = {
   filled: boolean;
   overdue: boolean;
@@ -40,6 +43,8 @@ export function SlotCell({
     fillClass = "slot-overdue";
   } else if (filled && color) {
     fillClass = color.cell;
+  } else if (filled) {
+    fillClass = UNTAGGED_FILL;
   }
 
   let dragClass = "";
@@ -61,7 +66,9 @@ export function SlotCell({
       aria-label={label}
       style={{ width: SLOT_WIDTH_PX, height: ROW_HEIGHT_PX }}
       className={`slot-cell flex-none border-b border-r border-line transition-colors ${
-        isHourStart ? "border-l border-l-line" : ""
+        filled ? "slot-cell-filled" : ""
+      } ${dragVisual ? "slot-cell-dragging" : ""} ${
+        isHourStart ? "border-l-2 border-l-line-strong" : ""
       } ${fillClass} ${dragClass} ${isCurrent ? "ring-1 ring-inset ring-sky-400/70" : ""}`}
     />
   );

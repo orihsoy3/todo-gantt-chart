@@ -6,7 +6,7 @@ import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react"
 import type { TagColor } from "@/lib/colors";
 import { LABEL_WIDTH_PX, ROW_HEIGHT_PX, SLOT_WIDTH_PX } from "@/lib/layout";
 import { isSlotOverdue, type TimelineSlot } from "@/lib/time";
-import { findFilledBlock, isSlotFilled } from "@/lib/todo-helpers";
+import { findFilledBlock, isSlotFilled, todoHasSlotsInWindow } from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
 import { SlotCell, type SlotDragVisual } from "./SlotCell";
 
@@ -24,12 +24,15 @@ type TodoRowProps = {
 };
 
 /** 長押しでブロック移動モードへ入るまでの保持時間(ms) */
-const LONG_PRESS_MS = 400;
-/** この距離(px)以上動いたら、長押しではなく横スクロール等の意図とみなしキャンセルする */
-const MOVE_CANCEL_PX = 8;
+const LONG_PRESS_MS = 420;
+/** マウス: この距離以上動いたら長押しキャンセル(横スクロール等の意図) */
+const MOVE_CANCEL_MOUSE_PX = 8;
+/** タッチ: 指のブレを許しつつ、明確なスワイプはキャンセル */
+const MOVE_CANCEL_TOUCH_PX = 14;
 
 type PressInfo = {
   pointerId: number;
+  pointerType: string;
   startX: number;
   startY: number;
   blockStart: number;
@@ -70,7 +73,9 @@ export function TodoRow({
   onComplete,
   onMoveBlock,
 }: TodoRowProps) {
-  const primaryColor = todo.tags[0] ? getTagColor(todo.tags[0]) : null;
+  const primaryTag = todo.tags[0] ?? null;
+  const primaryColor = primaryTag ? getTagColor(primaryTag) : null;
+  const hasSchedule = todoHasSlotsInWindow(todo.id, slots);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: todo.id,
   });
@@ -110,10 +115,27 @@ export function TodoRow({
       } catch {
         // 対象がすでに外れている等は無視する
       }
+      // 振動フィードバック(対応端末のみ)
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        try {
+          navigator.vibrate(12);
+        } catch {
+          // ignore
+        }
+      }
       setDragState({ blockStart, blockLength, offsetSlots: 0, pointerId });
     }, LONG_PRESS_MS);
 
-    pressRef.current = { pointerId, startX, startY, blockStart, blockLength, activated: false, timer };
+    pressRef.current = {
+      pointerId,
+      pointerType: event.pointerType,
+      startX,
+      startY,
+      blockStart,
+      blockLength,
+      activated: false,
+      timer,
+    };
   }
 
   function handleSlotPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -122,9 +144,13 @@ export function TodoRow({
 
     const deltaX = event.clientX - press.startX;
     const deltaY = event.clientY - press.startY;
+    const cancelPx =
+      press.pointerType === "touch" || press.pointerType === "pen"
+        ? MOVE_CANCEL_TOUCH_PX
+        : MOVE_CANCEL_MOUSE_PX;
 
     if (!press.activated) {
-      if (Math.abs(deltaX) > MOVE_CANCEL_PX || Math.abs(deltaY) > MOVE_CANCEL_PX) {
+      if (Math.abs(deltaX) > cancelPx || Math.abs(deltaY) > cancelPx) {
         clearPress();
       }
       return;
@@ -180,20 +206,25 @@ export function TodoRow({
     onToggleSlot(todo.id, iso);
   }
 
+  const labelBg = isHighlighted
+    ? "bg-accent/20"
+    : !hasSchedule
+      ? "bg-amber-400/10"
+      : "bg-surface-2";
+  const rowTint = !hasSchedule && !isHighlighted ? "bg-amber-400/[0.04]" : "";
+
   return (
     <div
       ref={setNodeRef}
       data-todo-id={todo.id}
       style={rowStyle}
-      className={`relative flex transition-shadow duration-500 ${
+      className={`relative flex transition-shadow duration-500 ${rowTint} ${
         isDragging ? "opacity-90" : ""
       } ${isHighlighted ? "z-20 ring-2 ring-inset ring-accent/80" : ""}`}
     >
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-        className={`sticky left-0 z-10 flex flex-none items-center gap-1 border-b border-r border-line px-2 transition-colors duration-500 ${
-          isHighlighted ? "bg-accent/20" : "bg-surface-2"
-        }`}
+        className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 border-b border-r border-line px-2 transition-colors duration-500 ${labelBg}`}
       >
         <button
           type="button"
@@ -205,6 +236,15 @@ export function TodoRow({
         >
           <DragHandleIcon />
         </button>
+        {primaryColor ? (
+          <span
+            className={`h-2.5 w-2.5 flex-none rounded-full ${primaryColor.swatch}`}
+            title={primaryTag ?? undefined}
+            aria-hidden
+          />
+        ) : (
+          <span className="h-2.5 w-2.5 flex-none rounded-full bg-slate-500/50" aria-hidden />
+        )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink" title={todo.title}>
           {todo.title}
         </span>

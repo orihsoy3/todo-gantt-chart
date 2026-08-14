@@ -15,12 +15,23 @@ export function getUsedTags(todos: Todo[]): string[] {
   return Array.from(seen);
 }
 
+export function isSameSlotStart(a: string, b: string): boolean {
+  return Date.parse(a) === Date.parse(b);
+}
+
 export function isSlotFilled(
   todoId: string,
   slotStartIso: string,
   slots: TimeSlotAssignment[],
 ): boolean {
-  return slots.some((slot) => slot.todoId === todoId && slot.slotStart === slotStartIso);
+  return slots.some(
+    (slot) => slot.todoId === todoId && isSameSlotStart(slot.slotStart, slotStartIso),
+  );
+}
+
+/** 今日+明日ウィンドウ内に、1マスでも割り当てがあるか。 */
+export function todoHasSlotsInWindow(todoId: string, slots: TimeSlotAssignment[]): boolean {
+  return slots.some((slot) => slot.todoId === todoId);
 }
 
 export type FilledBlock = { startIndex: number; endIndex: number };
