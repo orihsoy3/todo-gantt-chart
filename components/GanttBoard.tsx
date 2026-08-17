@@ -52,10 +52,10 @@ function TimeAxisRow({
   stickyClass: string;
 }) {
   return (
-    <div className={`flex bg-surface-2 ${stickyClass}`}>
+    <div className={`flex bg-surface ${stickyClass}`}>
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-        className="sticky left-0 z-30 flex-none border-b border-r border-line bg-surface-2"
+        className="sticky left-0 z-30 flex-none border-b border-r border-line bg-surface"
       />
       {timeline.map((slot) => (
         <div
@@ -63,7 +63,7 @@ function TimeAxisRow({
           style={{ width: SLOT_WIDTH_PX, height: ROW_HEIGHT_PX }}
           className={`flex flex-none items-center justify-center border-b border-line text-[11px] text-muted ${
             slot.isHourStart ? "border-l-2 border-l-line-strong font-medium text-ink" : ""
-          } ${slot.isNewDay ? "bg-accent/10 text-indigo-200" : ""}`}
+          } ${slot.isNewDay ? "bg-accent/5 text-accent" : ""}`}
         >
           {slot.isHourStart ? slot.label : ""}
         </div>
@@ -190,7 +190,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
               </SortableContext>
             </DndContext>
             <div
-              className="pointer-events-none absolute top-0 bottom-0 z-10 border-l-2 border-dashed border-sky-400"
+              className="pointer-events-none absolute top-0 bottom-0 z-10 border-l-2 border-dashed border-now"
               style={{ left: LABEL_WIDTH_PX + nowLinePx }}
               aria-hidden
             />

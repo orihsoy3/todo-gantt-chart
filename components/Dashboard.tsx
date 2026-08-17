@@ -342,7 +342,7 @@ export function Dashboard() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
             <span>{errorMessage}</span>
@@ -350,7 +350,7 @@ export function Dashboard() {
               <button
                 type="button"
                 onClick={() => void handleRetryLoad()}
-                className="rounded-lg border border-red-300/40 px-3 py-1 text-xs font-medium text-red-100 hover:bg-red-400/10"
+                className="rounded-lg border border-red-300 px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-100"
               >
                 再読み込み
               </button>
@@ -360,7 +360,7 @@ export function Dashboard() {
             type="button"
             onClick={() => setErrorMessage(null)}
             aria-label="エラーを閉じる"
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-red-400/10"
+            className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-red-100"
           >
             ×
           </button>

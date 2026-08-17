@@ -1,58 +1,80 @@
 @import "tailwindcss";
 
+/*
+ * 配色トークン(ライトテーマ一本)。
+ * コンポーネントは可能な限りこれらのセマンティック名を使い、
+ * 色の見直しはここを中心に行う。
+ */
 :root {
-  --bg-900: #0a0f1c;
-  --bg-800: #0f1526;
-  --card: #141b2e;
-  --card-2: #171f34;
-  --border: #26314a;
-  --text: #e7ebf5;
-  --muted: #93a0bd;
-  --indigo: #818cf8;
-  --emerald: #34d399;
-  --amber: #fbbf24;
-  --rose: #fb7185;
-  --sky: #38bdf8;
+  /* Surfaces */
+  --canvas: #f3f4f6;
+  --canvas-soft: #ebeef2;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+
+  /* Text */
+  --ink: #1f2937;
+  --muted: #6b7280;
+
+  /* Borders / grid */
+  --line: #e5e7eb;
+  --line-strong: #9ca3af;
+
+  /* Accents */
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --on-accent: #ffffff;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --warn: #dc2626;
+  --now: #0284c7;
+  --unscheduled: #fffbeb;
+  --unscheduled-mark: #f59e0b;
 }
 
 @theme inline {
-  --color-canvas: var(--bg-900);
-  --color-canvas-soft: var(--bg-800);
-  --color-surface: var(--card);
-  --color-surface-2: var(--card-2);
-  --color-line: var(--border);
-  --color-line-strong: #4a5a7a;
-  --color-ink: var(--text);
+  --color-canvas: var(--canvas);
+  --color-canvas-soft: var(--canvas-soft);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-accent: var(--indigo);
-  --color-warn: var(--rose);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warn: var(--warn);
+  --color-now: var(--now);
+  --color-unscheduled: var(--unscheduled);
+  --color-unscheduled-mark: var(--unscheduled-mark);
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background:
-    radial-gradient(1100px 500px at 15% -10%, rgba(129, 140, 248, 0.12), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(56, 189, 248, 0.08), transparent 55%),
-    var(--bg-900);
-  color: var(--text);
+  background: var(--canvas);
+  color: var(--ink);
   font-family:
     "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo,
     -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* 過ぎたのに未完了のスロットを、タグの塗りつぶし色と混同しないよう斜線パターンで警告表示する */
+/* 過ぎたのに未完了: タグ色と混同しない警告色+斜線パターン */
 .slot-overdue {
-  background-color: rgba(251, 113, 133, 0.16);
+  background-color: rgba(254, 226, 226, 0.95);
   background-image: repeating-linear-gradient(
     45deg,
-    rgba(251, 113, 133, 0.55) 0,
-    rgba(251, 113, 133, 0.55) 1.5px,
+    rgba(220, 38, 38, 0.45) 0,
+    rgba(220, 38, 38, 0.45) 1.5px,
     transparent 1.5px,
     transparent 6px
   );
+  box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.35);
 }
 
 /* 長押しでのブロック移動中に、iOSのコールアウトメニューやテキスト選択が誤発火しないようにする */
@@ -74,7 +96,7 @@ body {
 
 .scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -83,6 +105,6 @@ body {
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: var(--border);
+  background-color: var(--line-strong);
   border-radius: 999px;
 }

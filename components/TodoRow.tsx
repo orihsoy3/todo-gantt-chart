@@ -207,24 +207,24 @@ export function TodoRow({
   }
 
   const labelBg = isHighlighted
-    ? "bg-accent/20"
+    ? "bg-accent/10"
     : !hasSchedule
-      ? "bg-amber-400/10"
-      : "bg-surface-2";
-  const rowTint = !hasSchedule && !isHighlighted ? "bg-amber-400/[0.04]" : "";
+      ? "bg-unscheduled"
+      : "bg-surface";
+  const unscheduledMark = !hasSchedule && !isHighlighted ? "border-l-[3px] border-l-unscheduled-mark" : "";
 
   return (
     <div
       ref={setNodeRef}
       data-todo-id={todo.id}
       style={rowStyle}
-      className={`relative flex transition-shadow duration-500 ${rowTint} ${
+      className={`relative flex transition-shadow duration-500 ${
         isDragging ? "opacity-90" : ""
-      } ${isHighlighted ? "z-20 ring-2 ring-inset ring-accent/80" : ""}`}
+      } ${isHighlighted ? "z-20 ring-2 ring-inset ring-accent/70" : ""}`}
     >
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-        className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 border-b border-r border-line px-2 transition-colors duration-500 ${labelBg}`}
+        className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 border-b border-r border-line px-2 transition-colors duration-500 ${labelBg} ${unscheduledMark}`}
       >
         <button
           type="button"
@@ -243,7 +243,7 @@ export function TodoRow({
             aria-hidden
           />
         ) : (
-          <span className="h-2.5 w-2.5 flex-none rounded-full bg-slate-500/50" aria-hidden />
+          <span className="h-2.5 w-2.5 flex-none rounded-full bg-line-strong" aria-hidden />
         )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink" title={todo.title}>
           {todo.title}
@@ -253,7 +253,7 @@ export function TodoRow({
           onClick={() => onComplete(todo.id)}
           aria-label={`${todo.title}を完了にする`}
           title="完了"
-          className="flex h-8 w-8 flex-none items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-400/10 text-sm font-bold text-emerald-200 transition-colors hover:bg-emerald-400/20"
+          className="flex h-8 w-8 flex-none items-center justify-center rounded-full border border-success/40 bg-success-soft text-sm font-bold text-success transition-colors hover:bg-emerald-100"
         >
           ✓
         </button>

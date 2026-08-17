@@ -64,7 +64,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isSubmitting || !passcode}
-        className="h-11 w-full rounded-xl bg-accent px-4 text-sm font-medium text-canvas disabled:opacity-50"
+        className="h-11 w-full rounded-xl bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-50"
       >
         {isSubmitting ? "確認中…" : "入室する"}
       </button>

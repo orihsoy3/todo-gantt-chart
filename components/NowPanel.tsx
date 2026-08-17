@@ -27,7 +27,7 @@ export function NowPanel({ items, getTagColor, onComplete }: NowPanelProps) {
               <button
                 type="button"
                 onClick={() => onComplete(todo.id)}
-                className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-400/10 px-3 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-400/20"
+                className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-success/40 bg-success-soft px-3 text-xs font-semibold text-success transition-colors hover:bg-emerald-100"
               >
                 ✓ 完了
               </button>

@@ -107,7 +107,7 @@ export function AddTodoForm({ existingTags, onAdd, isSaving }: AddTodoFormProps)
           <ul
             role="listbox"
             aria-label="タグの候補"
-            className="absolute bottom-full left-0 z-20 mb-2 max-h-48 w-full overflow-auto rounded-xl border border-line bg-surface-2 py-1 shadow-lg shadow-black/30"
+            className="absolute bottom-full left-0 z-20 mb-2 max-h-48 w-full overflow-auto rounded-xl border border-line bg-surface py-1 shadow-lg shadow-black/10"
           >
             {tagSuggestions.map((tag) => (
               <li key={tag}>
@@ -128,7 +128,7 @@ export function AddTodoForm({ existingTags, onAdd, isSaving }: AddTodoFormProps)
       <button
         type="submit"
         disabled={isSaving}
-        className="h-11 w-full flex-none rounded-xl bg-accent px-6 text-sm font-semibold text-canvas transition-colors hover:bg-indigo-300 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+        className="h-11 w-full flex-none rounded-xl bg-accent px-6 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60 sm:w-auto"
       >
         {isSaving ? "保存中…" : "追加"}
       </button>

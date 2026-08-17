@@ -20,15 +20,15 @@ export function TagLegend({ tags, getTagColor }: TagLegendProps) {
         );
       })}
       <span className="flex items-center gap-2">
-        <span className="slot-overdue h-3 w-3 rounded-sm border border-rose-400/60" />
+        <span className="slot-overdue h-3 w-3 rounded-sm border border-warn/50" />
         時間を過ぎたのに未完了
       </span>
       <span className="flex items-center gap-2">
-        <span className="h-3 w-3 rounded-sm bg-amber-400/25" />
+        <span className="h-3 w-3 rounded-sm border-l-[3px] border-l-unscheduled-mark bg-unscheduled" />
         今日+明日に未割当
       </span>
       <span className="flex items-center gap-2">
-        <span className="h-3 w-0 border-l-2 border-dashed border-sky-400" />
+        <span className="h-3 w-0 border-l-2 border-dashed border-now" />
         今の時刻の線
       </span>
     </div>
