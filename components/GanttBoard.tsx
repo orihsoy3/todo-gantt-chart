@@ -12,7 +12,7 @@ import {
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 import type { TagColor } from "@/lib/colors";
-import { LABEL_WIDTH_PX, ROW_HEIGHT_PX, SLOT_WIDTH_PX } from "@/lib/layout";
+import { LABEL_WIDTH_PX, ROW_HEIGHT_PX, SLOT_WIDTH_PX, GANTT_VIEWPORT_ROWS } from "@/lib/layout";
 import type { TimelineSlot } from "@/lib/time";
 import { getUsedTags } from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
@@ -156,7 +156,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
       <div
         ref={scrollRef}
         className="scrollbar-thin mt-2 overflow-x-auto overflow-y-auto"
-        style={{ maxHeight: 12 * ROW_HEIGHT_PX }}
+        style={{ maxHeight: GANTT_VIEWPORT_ROWS * ROW_HEIGHT_PX }}
       >
         <div className="relative w-max">
           <TimeAxisRow timeline={timeline} stickyClass="sticky top-0 z-20" />

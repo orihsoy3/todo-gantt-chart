@@ -11,6 +11,7 @@ import {
   saveTodoOrder,
   setTodoCompletion,
 } from "@/lib/persistence-api";
+import { DASHBOARD_MAX_WIDTH_PX } from "@/lib/layout";
 import { buildTimeline, getCurrentSlotIndex } from "@/lib/time";
 import { getActiveTodos, getNowPanelItems, isSameSlotStart } from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
@@ -327,7 +328,10 @@ export function Dashboard() {
 
   if (!now || isLoading) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
+      <div
+        className="mx-auto flex w-full flex-col gap-4 p-3 sm:p-6"
+        style={{ maxWidth: DASHBOARD_MAX_WIDTH_PX }}
+      >
         <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
         <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
         <div className="h-28 animate-pulse rounded-2xl border border-line bg-surface" />
@@ -337,7 +341,10 @@ export function Dashboard() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">
+    <div
+      className="mx-auto flex w-full flex-col gap-4 p-3 sm:p-6"
+      style={{ maxWidth: DASHBOARD_MAX_WIDTH_PX }}
+    >
       <Header now={now} onScrollToNow={() => boardRef.current?.scrollToNow()} />
       {errorMessage && (
         <div
