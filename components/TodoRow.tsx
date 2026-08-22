@@ -224,7 +224,7 @@ export function TodoRow({
     >
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-        className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 border-b border-r border-line px-2 transition-colors duration-500 ${labelBg} ${unscheduledMark}`}
+        className={`sticky left-0 z-20 flex flex-none items-center gap-1.5 border-b border-r border-line px-2 transition-colors duration-500 ${labelBg} ${unscheduledMark}`}
       >
         <button
           type="button"

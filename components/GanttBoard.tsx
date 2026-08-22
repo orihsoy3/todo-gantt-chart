@@ -190,10 +190,15 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
               </SortableContext>
             </DndContext>
             <div
-              className="pointer-events-none absolute top-0 bottom-0 z-10 border-l-2 border-dashed border-now"
-              style={{ left: LABEL_WIDTH_PX + nowLinePx }}
+              className="pointer-events-none absolute inset-y-0 z-[1] overflow-hidden"
+              style={{ left: LABEL_WIDTH_PX, right: 0 }}
               aria-hidden
-            />
+            >
+              <div
+                className="absolute top-0 bottom-0 border-l-2 border-dashed border-now"
+                style={{ left: nowLinePx }}
+              />
+            </div>
           </div>
 
           <TimeAxisRow timeline={timeline} stickyClass="sticky bottom-0 z-20" />
