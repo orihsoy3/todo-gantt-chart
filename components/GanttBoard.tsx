@@ -52,18 +52,18 @@ function TimeAxisRow({
   stickyClass: string;
 }) {
   return (
-    <div className={`flex bg-surface ${stickyClass}`}>
+    <div className={`flex bg-surface shadow-sm ${stickyClass}`}>
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-        className="sticky left-0 z-30 flex-none border-b border-r border-line bg-surface"
+        className="sticky left-0 z-[60] flex-none border-b border-r border-line bg-surface"
       />
       {timeline.map((slot) => (
         <div
           key={slot.start.toISOString()}
           style={{ width: SLOT_WIDTH_PX, height: ROW_HEIGHT_PX }}
-          className={`flex flex-none items-center justify-center border-b border-line text-[11px] text-muted ${
+          className={`flex flex-none items-center justify-center border-b border-line bg-surface text-[11px] text-muted ${
             slot.isHourStart ? "border-l-2 border-l-line-strong font-medium text-ink" : ""
-          } ${slot.isNewDay ? "bg-accent/5 text-accent" : ""}`}
+          } ${slot.isNewDay ? "bg-sky-50 text-accent" : ""}`}
         >
           {slot.isHourStart ? slot.label : ""}
         </div>
@@ -159,7 +159,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
         style={{ maxHeight: GANTT_VIEWPORT_ROWS * ROW_HEIGHT_PX }}
       >
         <div className="relative w-max">
-          <TimeAxisRow timeline={timeline} stickyClass="sticky top-0 z-20" />
+          <TimeAxisRow timeline={timeline} stickyClass="sticky top-0 z-50" />
 
           <div className="relative">
             <DndContext
@@ -201,7 +201,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
             </div>
           </div>
 
-          <TimeAxisRow timeline={timeline} stickyClass="sticky bottom-0 z-20" />
+          <TimeAxisRow timeline={timeline} stickyClass="sticky bottom-0 z-50" />
         </div>
       </div>
       <TagLegend tags={usedTags} getTagColor={getTagColor} />

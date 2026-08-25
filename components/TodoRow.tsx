@@ -87,6 +87,7 @@ export function TodoRow({
   const rowStyle = {
     transform: CSS.Translate.toString(transform),
     transition,
+    // 時間軸(z-50)より低くし、上下スクロール時に時刻行の下へ潜らせる
     zIndex: isDragging ? 40 : undefined,
   };
 
@@ -220,11 +221,11 @@ export function TodoRow({
       style={rowStyle}
       className={`relative flex transition-shadow duration-500 ${
         isDragging ? "opacity-90" : ""
-      } ${isHighlighted ? "z-20 ring-2 ring-inset ring-accent/70" : ""}`}
+      } ${isHighlighted ? "z-[5] ring-2 ring-inset ring-accent/70" : ""}`}
     >
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
-        className={`sticky left-0 z-20 flex flex-none items-center gap-1.5 border-b border-r border-line px-2 transition-colors duration-500 ${labelBg} ${unscheduledMark}`}
+        className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 border-b border-r border-line px-2 transition-colors duration-500 ${labelBg} ${unscheduledMark}`}
       >
         <button
           type="button"
