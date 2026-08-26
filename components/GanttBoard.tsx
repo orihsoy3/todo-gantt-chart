@@ -155,7 +155,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
       </div>
       <div
         ref={scrollRef}
-        className="scrollbar-thin mt-2 overflow-x-auto overflow-y-auto"
+        className="scrollbar-thin mt-2 isolate overflow-x-auto overflow-y-auto"
         style={{ maxHeight: GANTT_VIEWPORT_ROWS * ROW_HEIGHT_PX }}
       >
         <div className="relative w-max">

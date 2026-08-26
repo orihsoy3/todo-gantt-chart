@@ -83,7 +83,7 @@ export function AddTodoForm({ existingTags, onAdd, isSaving }: AddTodoFormProps)
         aria-label="ToDoのタイトル"
         className="h-11 min-w-[160px] flex-1 rounded-xl border border-line bg-surface-2 px-4 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
       />
-      <div className="relative min-w-[140px] flex-1 sm:flex-none sm:w-48">
+      <div className="relative z-[60] min-w-[140px] flex-1 sm:flex-none sm:w-48">
         <input
           type="text"
           value={tagInput}
@@ -107,7 +107,7 @@ export function AddTodoForm({ existingTags, onAdd, isSaving }: AddTodoFormProps)
           <ul
             role="listbox"
             aria-label="タグの候補"
-            className="absolute bottom-full left-0 z-20 mb-2 max-h-48 w-full overflow-auto rounded-xl border border-line bg-surface py-1 shadow-lg shadow-black/10"
+            className="absolute bottom-full left-0 z-[70] mb-2 max-h-48 w-full overflow-auto rounded-xl border border-line bg-surface py-1 shadow-lg shadow-black/10"
           >
             {tagSuggestions.map((tag) => (
               <li key={tag}>
