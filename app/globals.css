@@ -56,6 +56,12 @@ html {
   color-scheme: light;
 }
 
+/* 並べ替え中: スクロールアンカーが上方向を打ち消さない。縦ホイールは一覧の端までネイティブに動かす */
+.gantt-reorder-lock {
+  overflow-anchor: none;
+  overscroll-behavior-x: contain;
+}
+
 body {
   background: var(--canvas);
   color: var(--ink);

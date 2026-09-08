@@ -218,6 +218,7 @@ export function TodoRow({
     <div
       ref={setNodeRef}
       data-todo-id={todo.id}
+      data-dragging={isDragging ? "true" : undefined}
       style={rowStyle}
       className={`relative flex transition-shadow duration-500 ${
         isDragging ? "opacity-90" : ""

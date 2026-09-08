@@ -8,14 +8,16 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { TagColor } from "@/lib/colors";
 import { LABEL_WIDTH_PX, ROW_HEIGHT_PX, SLOT_WIDTH_PX, GANTT_VIEWPORT_ROWS } from "@/lib/layout";
 import type { TimelineSlot } from "@/lib/time";
 import { getUsedTags } from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
+import { useReorderListAutoScroll } from "@/lib/use-reorder-list-autoscroll";
 import { TagLegend } from "./TagLegend";
 import { TodoRow } from "./TodoRow";
 
@@ -47,12 +49,14 @@ type GanttBoardProps = {
 function TimeAxisRow({
   timeline,
   stickyClass,
+  axis,
 }: {
   timeline: TimelineSlot[];
   stickyClass: string;
+  axis: "top" | "bottom";
 }) {
   return (
-    <div className={`flex bg-surface shadow-sm ${stickyClass}`}>
+    <div data-gantt-axis={axis} className={`flex bg-surface shadow-sm ${stickyClass}`}>
       <div
         style={{ width: LABEL_WIDTH_PX, height: ROW_HEIGHT_PX }}
         className="sticky left-0 z-[60] flex-none border-b border-r border-line bg-surface"
@@ -91,11 +95,32 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
   const scrollRef = useRef<HTMLDivElement>(null);
   const usedTags = useMemo(() => getUsedTags(todos), [todos]);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+    // ハンドルは並べ替え専用なので、掴んだ瞬間から動かす
+    useSensor(PointerSensor),
+    useSensor(TouchSensor),
   );
 
+  const [isReorderingRows, setIsReorderingRows] = useState(false);
+  const pointerYRef = useRef<number | null>(null);
+  useReorderListAutoScroll(scrollRef, isReorderingRows, pointerYRef);
+
+  const readClientY = (event: Event) => {
+    if ("clientY" in event && typeof event.clientY === "number") return event.clientY;
+    if ("touches" in event) {
+      const touch = (event as TouchEvent).touches[0] ?? (event as TouchEvent).changedTouches[0];
+      if (touch) return touch.clientY;
+    }
+    return null;
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    pointerYRef.current = readClientY(event.activatorEvent);
+    setIsReorderingRows(true);
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
+    pointerYRef.current = null;
+    setIsReorderingRows(false);
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const oldIndex = todos.findIndex((todo) => todo.id === active.id);
@@ -155,18 +180,29 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
       </div>
       <div
         ref={scrollRef}
-        className="scrollbar-thin mt-2 isolate overflow-x-auto overflow-y-auto"
+        className={`scrollbar-thin mt-2 isolate overflow-x-auto overflow-y-auto ${
+          isReorderingRows ? "gantt-reorder-lock" : ""
+        }`}
         style={{ maxHeight: GANTT_VIEWPORT_ROWS * ROW_HEIGHT_PX }}
       >
         <div className="relative w-max">
-          <TimeAxisRow timeline={timeline} stickyClass="sticky top-0 z-50" />
+          <TimeAxisRow axis="top" timeline={timeline} stickyClass="sticky top-0 z-50" />
 
           <div className="relative">
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
+              onDragStart={handleDragStart}
+              onDragAbort={() => {
+                pointerYRef.current = null;
+                setIsReorderingRows(false);
+              }}
+              onDragCancel={() => {
+                pointerYRef.current = null;
+                setIsReorderingRows(false);
+              }}
               onDragEnd={handleDragEnd}
-              autoScroll={{ threshold: { x: 0, y: 0.2 } }}
+              autoScroll={false}
             >
               <SortableContext
                 items={todos.map((todo) => todo.id)}
@@ -201,7 +237,7 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
             </div>
           </div>
 
-          <TimeAxisRow timeline={timeline} stickyClass="sticky bottom-0 z-50" />
+          <TimeAxisRow axis="bottom" timeline={timeline} stickyClass="sticky bottom-0 z-50" />
         </div>
       </div>
       <TagLegend tags={usedTags} getTagColor={getTagColor} />
