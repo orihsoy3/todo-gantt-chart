@@ -1,10 +1,40 @@
 import { formatTime, slotEnd, type TimelineSlot } from "./time";
 import type { TimeSlotAssignment, Todo } from "./types";
 
+function compareActiveTodos(a: Todo, b: Todo): number {
+  const byOrder = a.sortOrder - b.sortOrder;
+  if (byOrder !== 0) return byOrder;
+  const byCreated = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  if (byCreated !== 0) return byCreated;
+  return a.id.localeCompare(b.id);
+}
+
 export function getActiveTodos(todos: Todo[]): Todo[] {
-  return todos
+  return todos.filter((todo) => todo.completedAt === null).sort(compareActiveTodos);
+}
+
+/** 同じ sortOrder が2件以上あると、並べ替え結果が元の位置に引き戻される */
+export function activeTodosHaveDuplicateSortOrders(todos: Todo[]): boolean {
+  const orders = todos
     .filter((todo) => todo.completedAt === null)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    .map((todo) => todo.sortOrder);
+  return new Set(orders).size !== orders.length;
+}
+
+/**
+ * 表示中の並び(newActiveOrder)に 1..n の一意な sortOrder を振り直す。
+ * 既存値を使い回すと重複が残り、同値同士は入れ替えられない。
+ */
+export function withUniqueActiveSortOrders(todos: Todo[], newActiveOrder: Todo[]): Todo[] {
+  const nextSortOrderById = new Map(newActiveOrder.map((todo, index) => [todo.id, index + 1]));
+  return todos.map((todo) => {
+    const sortOrder = nextSortOrderById.get(todo.id);
+    return sortOrder === undefined ? todo : { ...todo, sortOrder };
+  });
+}
+
+export function sortOrderSaveItems(newActiveOrder: Todo[]): Array<{ id: string; sortOrder: number }> {
+  return newActiveOrder.map((todo, index) => ({ id: todo.id, sortOrder: index + 1 }));
 }
 
 export function getUsedTags(todos: Todo[]): string[] {

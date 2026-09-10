@@ -51,9 +51,6 @@ export function useReorderListAutoScroll(
 
     const previousOverflowAnchor = container.style.overflowAnchor;
     container.style.overflowAnchor = "none";
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
 
     const lockedLeft = container.scrollLeft;
     const maxTop = getListMaxTop(container);

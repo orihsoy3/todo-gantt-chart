@@ -13,7 +13,14 @@ import {
 } from "@/lib/persistence-api";
 import { DASHBOARD_MAX_WIDTH_PX } from "@/lib/layout";
 import { buildTimeline, getCurrentSlotIndex } from "@/lib/time";
-import { getActiveTodos, getNowPanelItems, isSameSlotStart } from "@/lib/todo-helpers";
+import {
+  activeTodosHaveDuplicateSortOrders,
+  getActiveTodos,
+  getNowPanelItems,
+  isSameSlotStart,
+  sortOrderSaveItems,
+  withUniqueActiveSortOrders,
+} from "@/lib/todo-helpers";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
 import { useTagColorRegistry } from "@/lib/use-tag-color-registry";
 import { AddTodoForm } from "./AddTodoForm";
@@ -66,10 +73,18 @@ export function Dashboard() {
       firstSlot.start.toISOString(),
       new Date(lastSlot.start.getTime() + 30 * 60_000).toISOString(),
     );
-    setTodos(data.todos);
+    const active = getActiveTodos(data.todos);
+    const needsReindex = activeTodosHaveDuplicateSortOrders(data.todos);
+    const todos = needsReindex ? withUniqueActiveSortOrders(data.todos, active) : data.todos;
+    setTodos(todos);
     setSlots(data.slots);
     setHasLoaded(true);
     setErrorMessage(null);
+    if (needsReindex) {
+      await saveTodoOrder(sortOrderSaveItems(active)).catch(() => {
+        // 画面上の一意な並びは維持し、保存失敗は次回の並べ替えで再試行する
+      });
+    }
   }, []);
 
   const handleRetryLoad = useCallback(async () => {
@@ -269,26 +284,12 @@ export function Dashboard() {
 
   const handleReorderActiveTodos = useCallback(
     async (newActiveOrder: Todo[]) => {
-      const availableSortOrders = newActiveOrder
-        .map((todo) => todo.sortOrder)
-        .sort((a, b) => a - b);
-      const nextSortOrderById = new Map(
-        newActiveOrder.map((todo, index) => [todo.id, availableSortOrders[index]]),
-      );
-      const reordered = todos.map((todo) => {
-        const sortOrder = nextSortOrderById.get(todo.id);
-        return sortOrder === undefined ? todo : { ...todo, sortOrder };
-      });
+      const reordered = withUniqueActiveSortOrders(todos, newActiveOrder);
 
       setErrorMessage(null);
       setTodos(reordered);
       try {
-        await saveTodoOrder(
-          newActiveOrder.map((todo) => ({
-            id: todo.id,
-            sortOrder: nextSortOrderById.get(todo.id) ?? todo.sortOrder,
-          })),
-        );
+        await saveTodoOrder(sortOrderSaveItems(newActiveOrder));
       } catch (error) {
         setErrorMessage(getErrorMessage(error));
         await refreshData(new Date()).catch(() => setTodos(todos));

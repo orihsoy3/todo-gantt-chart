@@ -86,7 +86,8 @@ export function TodoRow({
 
   const rowStyle = {
     transform: CSS.Translate.toString(transform),
-    transition,
+    // 掴んでいる行だけ即追従。他の行は transition でぬるっと隙間を空ける
+    transition: isDragging ? undefined : transition,
     // 時間軸(z-50)より低くし、上下スクロール時に時刻行の下へ潜らせる
     zIndex: isDragging ? 40 : undefined,
   };

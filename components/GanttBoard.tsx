@@ -3,10 +3,13 @@
 import {
   closestCenter,
   DndContext,
+  DragOverlay,
+  MeasuringFrequency,
+  MeasuringStrategy,
   PointerSensor,
-  TouchSensor,
   useSensor,
   useSensors,
+  type ClientRect,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -20,6 +23,7 @@ import type { TimeSlotAssignment, Todo } from "@/lib/types";
 import { useReorderListAutoScroll } from "@/lib/use-reorder-list-autoscroll";
 import { TagLegend } from "./TagLegend";
 import { TodoRow } from "./TodoRow";
+import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 
 export type GanttBoardHandle = {
   scrollToNow: () => void;
@@ -31,6 +35,30 @@ export type GanttBoardHandle = {
  * 過去より未来を多めに見せたいので、中央(0.5)よりやや左寄りにする。
  */
 const NOW_LINE_POSITION_RATIO = 0.35;
+
+function measureGanttRowLabel(element: HTMLElement): ClientRect {
+  const label = element.firstElementChild as HTMLElement | null;
+  const rect = (label ?? element).getBoundingClientRect();
+  return {
+    width: rect.width,
+    height: rect.height,
+    top: rect.top,
+    left: rect.left,
+    right: rect.right,
+    bottom: rect.bottom,
+  };
+}
+
+const GANTT_DND_MEASURING = {
+  draggable: {
+    measure: measureGanttRowLabel,
+  },
+  droppable: {
+    strategy: MeasuringStrategy.WhileDragging,
+    frequency: MeasuringFrequency.Optimized,
+    measure: measureGanttRowLabel,
+  },
+};
 
 type GanttBoardProps = {
   todos: Todo[];
@@ -95,14 +123,18 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
   const scrollRef = useRef<HTMLDivElement>(null);
   const usedTags = useMemo(() => getUsedTags(todos), [todos]);
   const sensors = useSensors(
-    // ハンドルは並べ替え専用なので、掴んだ瞬間から動かす
+    // Pointer 1本。TouchSensorを重ねるとマウス/タッチの二重発火で掴み始めが遅れる
     useSensor(PointerSensor),
-    useSensor(TouchSensor),
   );
 
-  const [isReorderingRows, setIsReorderingRows] = useState(false);
+  const [activeTodoId, setActiveTodoId] = useState<string | null>(null);
+  const isReorderingRows = activeTodoId !== null;
   const pointerYRef = useRef<number | null>(null);
   useReorderListAutoScroll(scrollRef, isReorderingRows, pointerYRef);
+  const activeTodo = useMemo(
+    () => todos.find((todo) => todo.id === activeTodoId) ?? null,
+    [activeTodoId, todos],
+  );
 
   const readClientY = (event: Event) => {
     if ("clientY" in event && typeof event.clientY === "number") return event.clientY;
@@ -115,13 +147,17 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
 
   const handleDragStart = (event: DragStartEvent) => {
     pointerYRef.current = readClientY(event.activatorEvent);
-    setIsReorderingRows(true);
+    setActiveTodoId(String(event.active.id));
+  };
+
+  const stopReordering = () => {
+    pointerYRef.current = null;
+    setActiveTodoId(null);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
-    pointerYRef.current = null;
-    setIsReorderingRows(false);
     const { active, over } = event;
+    stopReordering();
     if (!over || active.id === over.id) return;
     const oldIndex = todos.findIndex((todo) => todo.id === active.id);
     const newIndex = todos.findIndex((todo) => todo.id === over.id);
@@ -192,15 +228,11 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
+              modifiers={[restrictToVerticalAxis]}
+              measuring={GANTT_DND_MEASURING}
               onDragStart={handleDragStart}
-              onDragAbort={() => {
-                pointerYRef.current = null;
-                setIsReorderingRows(false);
-              }}
-              onDragCancel={() => {
-                pointerYRef.current = null;
-                setIsReorderingRows(false);
-              }}
+              onDragAbort={stopReordering}
+              onDragCancel={stopReordering}
               onDragEnd={handleDragEnd}
               autoScroll={false}
             >
@@ -224,6 +256,11 @@ export const GanttBoard = forwardRef<GanttBoardHandle, GanttBoardProps>(function
                   />
                 ))}
               </SortableContext>
+              <DragOverlay dropAnimation={null} zIndex={80}>
+                {activeTodo ? (
+                  <TodoRowDragOverlay todo={activeTodo} getTagColor={getTagColor} />
+                ) : null}
+              </DragOverlay>
             </DndContext>
             <div
               className="pointer-events-none absolute inset-y-0 z-[1] overflow-hidden"

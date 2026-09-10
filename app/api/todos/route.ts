@@ -38,7 +38,8 @@ export async function GET(request: Request) {
         .from("todos")
         .select("id,title,tags,completed_at,created_at,sort_order")
         .is("completed_at", null)
-        .order("sort_order", { ascending: true }),
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
     ),
     withSupabaseRetry(() =>
       supabase
@@ -87,7 +88,9 @@ export async function POST(request: Request) {
 
   if (orderError) return errorResponse(orderError.message, 500);
 
-  const sortOrder = (typeof lastTodo?.sort_order === "number" ? lastTodo.sort_order : 0) + 1;
+  // 同時追加で同じ最大値+1にならないよう、小数でずらす
+  const sortOrder =
+    (typeof lastTodo?.sort_order === "number" ? lastTodo.sort_order : 0) + 1 + Math.random();
   const { data, error } = await withSupabaseRetry(() =>
     supabase
       .from("todos")
