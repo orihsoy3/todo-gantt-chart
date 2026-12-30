@@ -47,3 +47,19 @@ docs/プレゼン原稿_TODOガントチャート.md
 docs/最終プレゼン260823.pptx
 docs/最終プレゼン260826.pptx
 movie/
+
+# private keys and credentials
+*.key
+*.pfx
+*.p12
+credentials.json
+service-account.json
+
+# database backups (do not ignore *.sql: migrations must stay tracked)
+*backup*.json
+backup.sql
+*.dump
+*.bak
+
+# supabase CLI local state
+supabase/.temp/

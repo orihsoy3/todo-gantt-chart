@@ -1,3 +1,4 @@
+import { parseAppMode } from "@/lib/mode";
 import type { TimeSlotAssignment, Todo } from "@/lib/types";
 
 export type TodoRow = {
@@ -7,6 +8,7 @@ export type TodoRow = {
   completed_at: string | null;
   created_at: string;
   sort_order: number;
+  mode: string;
 };
 
 export type TimeSlotRow = {
@@ -16,6 +18,11 @@ export type TimeSlotRow = {
 };
 
 export function toTodo(row: TodoRow): Todo {
+  const mode = parseAppMode(row.mode);
+  if (!mode) {
+    throw new Error("Todoのモードが不正です");
+  }
+
   return {
     id: row.id,
     title: row.title,
@@ -23,6 +30,7 @@ export function toTodo(row: TodoRow): Todo {
     completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : null,
     createdAt: new Date(row.created_at).toISOString(),
     sortOrder: row.sort_order,
+    mode,
   };
 }
 

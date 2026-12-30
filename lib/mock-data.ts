@@ -30,6 +30,7 @@ export function createMockData(now: Date): MockData {
       completedAt: null,
       createdAt: new Date(now.getTime() - 26 * 3_600_000).toISOString(),
       sortOrder: 1,
+      mode: "on",
     },
     {
       id: "todo-2",
@@ -38,6 +39,7 @@ export function createMockData(now: Date): MockData {
       completedAt: null,
       createdAt: new Date(now.getTime() - 5 * 3_600_000).toISOString(),
       sortOrder: 2,
+      mode: "on",
     },
     {
       id: "todo-3",
@@ -46,6 +48,7 @@ export function createMockData(now: Date): MockData {
       completedAt: null,
       createdAt: new Date(now.getTime() - 3 * 3_600_000).toISOString(),
       sortOrder: 3,
+      mode: "on",
     },
     {
       id: "todo-4",
@@ -54,6 +57,7 @@ export function createMockData(now: Date): MockData {
       completedAt: null,
       createdAt: now.toISOString(),
       sortOrder: 4,
+      mode: "on",
     },
   ];
 

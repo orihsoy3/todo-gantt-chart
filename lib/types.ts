@@ -1,3 +1,5 @@
+import type { AppMode } from "./mode";
+
 export type Todo = {
   id: string;
   title: string;
@@ -7,6 +9,8 @@ export type Todo = {
   createdAt: string;
   /** GanttBoard上の表示順。小さい値ほど上に表示する。 */
   sortOrder: number;
+  /** 仕事用(ON) / プライベート用(OFF)。 */
+  mode: AppMode;
 };
 
 export type TimeSlotAssignment = {

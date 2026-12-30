@@ -4,7 +4,7 @@
 
 ## 現在の実装状況
 
-画面土台、Supabase永続化、パスコード認証を実装済み。Todoの追加・完了/未完了・並び替えと、タイムラインのマス変更・ブロック移動はRoute Handler経由で保存される。Realtime同期は未実装（ページ読み込み時の取得で十分）。
+画面土台、Supabase永続化、パスコード認証を実装済み。Todoの追加・完了/未完了・並び替えと、タイムラインのマス変更・ブロック移動はRoute Handler経由で保存される。ヘッダーの ON/OFF スイッチで仕事用とプライベート用を切り替えられ、ToDoと時間枠はモードごとに独立して保存される。同じブラウザでは最後に選んだモードを記憶する。Realtime同期は未実装（ページ読み込み時の取得で十分）。
 
 ## セットアップ
 
@@ -37,6 +37,8 @@ npm run db:status
 
 ローカルSupabaseを使う場合は`npm run db:status`のURLとキーを設定する。リモートプロジェクトでは
 Dashboardの **Settings > API Keys** から publishable / secret キーを取得する（旧 anon / service_role は使わない）。
+
+`todos.mode` は `'on'`（仕事用）または `'off'`（プライベート用）。既存データは migration 適用時にすべて `'on'` になる。時間枠は `todo_id` 経由でモードに属する。
 
 リモートへスキーマを反映する場合:
 

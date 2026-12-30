@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TAG_PRESETS } from "@/lib/mock-data";
 import {
+  oppositeAppMode,
+  readStoredAppMode,
+  writeStoredAppMode,
+  type AppMode,
+} from "@/lib/mode";
+import {
   createTimeSlot,
   createTodo,
   loadDashboard,
@@ -50,6 +56,7 @@ export function Dashboard() {
   // "now"はサーバー/クライアントで値がズレるとhydration不整合になるため、
   // マウント前はnullのままにし、クライアントでのマウント後に確定させる。
   const [now, setNow] = useState<Date | null>(null);
+  const [mode, setMode] = useState<AppMode | null>(null);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [slots, setSlots] = useState<TimeSlotAssignment[]>([]);
   const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
@@ -61,9 +68,12 @@ export function Dashboard() {
 
   const boardRef = useRef<GanttBoardHandle>(null);
   const slotIdSeq = useRef(0);
-  const { getTagColor } = useTagColorRegistry(todos);
+  const loadSeq = useRef(0);
+  const modeRef = useRef<AppMode | null>(null);
+  const { getTagColor } = useTagColorRegistry(todos, mode ?? undefined);
 
-  const refreshData = useCallback(async (at: Date) => {
+  const refreshData = useCallback(async (at: Date, nextMode: AppMode) => {
+    const requestId = ++loadSeq.current;
     const loadTimeline = buildTimeline(at);
     const firstSlot = loadTimeline[0];
     const lastSlot = loadTimeline[loadTimeline.length - 1];
@@ -72,7 +82,10 @@ export function Dashboard() {
     const data = await loadDashboard(
       firstSlot.start.toISOString(),
       new Date(lastSlot.start.getTime() + 30 * 60_000).toISOString(),
+      nextMode,
     );
+    if (requestId !== loadSeq.current || modeRef.current !== nextMode) return;
+
     const active = getActiveTodos(data.todos);
     const needsReindex = activeTodosHaveDuplicateSortOrders(data.todos);
     const todos = needsReindex ? withUniqueActiveSortOrders(data.todos, active) : data.todos;
@@ -81,17 +94,18 @@ export function Dashboard() {
     setHasLoaded(true);
     setErrorMessage(null);
     if (needsReindex) {
-      await saveTodoOrder(sortOrderSaveItems(active)).catch(() => {
+      await saveTodoOrder(sortOrderSaveItems(active), nextMode).catch(() => {
         // 画面上の一意な並びは維持し、保存失敗は次回の並べ替えで再試行する
       });
     }
   }, []);
 
   const handleRetryLoad = useCallback(async () => {
+    if (!modeRef.current) return;
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      await refreshData(new Date());
+      await refreshData(new Date(), modeRef.current);
     } catch (error: unknown) {
       setErrorMessage(getErrorMessage(error));
     } finally {
@@ -103,10 +117,13 @@ export function Dashboard() {
     // "now"に依存する初期状態はサーバー/クライアントで値がズレるため、
     // あえてマウント後に確定させてhydration不整合を避けている(意図的なパターン)。
     const initialNow = new Date();
+    const initialMode = readStoredAppMode();
+    modeRef.current = initialMode;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setNow(initialNow);
+    setMode(initialMode);
     let active = true;
-    refreshData(initialNow)
+    refreshData(initialNow, initialMode)
       .catch((error: unknown) => {
         if (active) setErrorMessage(getErrorMessage(error));
       })
@@ -170,8 +187,36 @@ export function Dashboard() {
     [todos, slots, timeline, currentIndex],
   );
 
+  const handleToggleMode = useCallback(() => {
+    if (!modeRef.current) return;
+    const nextMode = oppositeAppMode(modeRef.current);
+    modeRef.current = nextMode;
+    writeStoredAppMode(nextMode);
+    setMode(nextMode);
+    setPendingUndo((prevPending) => {
+      if (prevPending) clearTimeout(prevPending.timeoutId);
+      return null;
+    });
+    setHighlightedTodoId(null);
+    setTodos([]);
+    setSlots([]);
+    setHasLoaded(false);
+    setIsLoading(true);
+    setErrorMessage(null);
+    refreshData(new Date(), nextMode)
+      .catch((error: unknown) => {
+        if (modeRef.current === nextMode) setErrorMessage(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (modeRef.current === nextMode) setIsLoading(false);
+      });
+  }, [refreshData]);
+
   const handleToggleSlot = useCallback(
     async (todoId: string, slotStartIso: string) => {
+      const currentMode = modeRef.current;
+      if (!currentMode) return;
+
       setErrorMessage(null);
       const existing = slots.find(
         (slot) => slot.todoId === todoId && isSameSlotStart(slot.slotStart, slotStartIso),
@@ -180,8 +225,9 @@ export function Dashboard() {
       if (existing) {
         setSlots((prev) => prev.filter((slot) => slot.id !== existing.id));
         try {
-          await removeTimeSlot(todoId, slotStartIso);
+          await removeTimeSlot(todoId, slotStartIso, currentMode);
         } catch (error) {
+          if (modeRef.current !== currentMode) return;
           setSlots((prev) =>
             prev.some((slot) => slot.id === existing.id) ? prev : [...prev, existing],
           );
@@ -195,9 +241,11 @@ export function Dashboard() {
       const temporarySlot = { id: temporaryId, todoId, slotStart: slotStartIso };
       setSlots((prev) => [...prev, temporarySlot]);
       try {
-        const saved = await createTimeSlot(todoId, slotStartIso);
+        const saved = await createTimeSlot(todoId, slotStartIso, currentMode);
+        if (modeRef.current !== currentMode) return;
         setSlots((prev) => prev.map((slot) => (slot.id === temporaryId ? saved : slot)));
       } catch (error) {
+        if (modeRef.current !== currentMode) return;
         setSlots((prev) => prev.filter((slot) => slot.id !== temporaryId));
         setErrorMessage(getErrorMessage(error));
       }
@@ -206,20 +254,26 @@ export function Dashboard() {
   );
 
   const handleAddTodo = useCallback(async (title: string, tags: string[]) => {
+    const currentMode = modeRef.current;
+    if (!currentMode) return;
+
     setIsAdding(true);
     try {
-      const saved = await createTodo(title, tags);
+      const saved = await createTodo(title, tags, currentMode);
+      if (modeRef.current !== currentMode) return;
       // 初回読み込み失敗後に追加だけ成功すると、DB上の既存行が見えないままになる。
       // 追加後は必ずサーバー状態へ同期する。
       try {
-        await refreshData(new Date());
+        await refreshData(new Date(), currentMode);
       } catch {
+        if (modeRef.current !== currentMode) return;
         setTodos((prev) => (prev.some((todo) => todo.id === saved.id) ? prev : [...prev, saved]));
       }
+      if (modeRef.current !== currentMode) return;
       setHighlightedTodoId(saved.id);
       setErrorMessage(null);
     } catch (error) {
-      setErrorMessage(getErrorMessage(error));
+      if (modeRef.current === currentMode) setErrorMessage(getErrorMessage(error));
       throw error;
     } finally {
       setIsAdding(false);
@@ -228,6 +282,9 @@ export function Dashboard() {
 
   const handleComplete = useCallback(
     async (todoId: string) => {
+      const currentMode = modeRef.current;
+      if (!currentMode) return;
+
       const target = todos.find((item) => item.id === todoId);
       if (!target) return;
 
@@ -240,13 +297,17 @@ export function Dashboard() {
       );
 
       try {
-        const saved = await setTodoCompletion(todoId, completedAt);
+        const saved = await setTodoCompletion(todoId, completedAt, currentMode);
+        if (modeRef.current !== currentMode) return;
         setTodos((prev) => prev.map((item) => (item.id === todoId ? saved : item)));
       } catch (error) {
+        if (modeRef.current !== currentMode) return;
         setTodos((prev) => prev.map((item) => (item.id === todoId ? target : item)));
         setErrorMessage(getErrorMessage(error));
         return;
       }
+
+      if (modeRef.current !== currentMode) return;
 
       setPendingUndo((prevPending) => {
         if (prevPending) clearTimeout(prevPending.timeoutId);
@@ -260,7 +321,8 @@ export function Dashboard() {
   );
 
   const handleUndo = useCallback(async () => {
-    if (!pendingUndo) return;
+    const currentMode = modeRef.current;
+    if (!pendingUndo || !currentMode) return;
     const { todoId, timeoutId } = pendingUndo;
     clearTimeout(timeoutId);
     setPendingUndo(null);
@@ -270,9 +332,11 @@ export function Dashboard() {
     );
 
     try {
-      const saved = await setTodoCompletion(todoId, null);
+      const saved = await setTodoCompletion(todoId, null, currentMode);
+      if (modeRef.current !== currentMode) return;
       setTodos((prev) => prev.map((item) => (item.id === todoId ? saved : item)));
     } catch (error) {
+      if (modeRef.current !== currentMode) return;
       setTodos((prev) =>
         prev.map((item) =>
           item.id === todoId ? { ...item, completedAt: new Date().toISOString() } : item,
@@ -284,15 +348,19 @@ export function Dashboard() {
 
   const handleReorderActiveTodos = useCallback(
     async (newActiveOrder: Todo[]) => {
+      const currentMode = modeRef.current;
+      if (!currentMode) return;
+
       const reordered = withUniqueActiveSortOrders(todos, newActiveOrder);
 
       setErrorMessage(null);
       setTodos(reordered);
       try {
-        await saveTodoOrder(sortOrderSaveItems(newActiveOrder));
+        await saveTodoOrder(sortOrderSaveItems(newActiveOrder), currentMode);
       } catch (error) {
+        if (modeRef.current !== currentMode) return;
         setErrorMessage(getErrorMessage(error));
-        await refreshData(new Date()).catch(() => setTodos(todos));
+        await refreshData(new Date(), currentMode).catch(() => setTodos(todos));
       }
     },
     [refreshData, todos],
@@ -300,6 +368,9 @@ export function Dashboard() {
 
   const handleMoveBlock = useCallback(
     async (todoId: string, oldSlotIsos: string[], newSlotIsos: string[]) => {
+      const currentMode = modeRef.current;
+      if (!currentMode) return;
+
       const beforeMove = slots;
       const kept = slots.filter(
         (slot) =>
@@ -316,10 +387,12 @@ export function Dashboard() {
       setErrorMessage(null);
       setSlots([...kept, ...moved]);
       try {
-        const saved = await moveTimeSlots(todoId, oldSlotIsos, newSlotIsos);
+        const saved = await moveTimeSlots(todoId, oldSlotIsos, newSlotIsos, currentMode);
+        if (modeRef.current !== currentMode) return;
         const movingIds = new Set(moved.map((slot) => slot.id));
         setSlots((prev) => [...prev.filter((slot) => !movingIds.has(slot.id)), ...saved]);
       } catch (error) {
+        if (modeRef.current !== currentMode) return;
         setSlots(beforeMove);
         setErrorMessage(getErrorMessage(error));
       }
@@ -327,26 +400,57 @@ export function Dashboard() {
     [slots],
   );
 
-  if (!now || isLoading) {
+  const loadingBlocks = (
+    <>
+      <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
+      <div className="h-28 animate-pulse rounded-2xl border border-line bg-surface" />
+      <div className="h-96 animate-pulse rounded-2xl border border-line bg-surface" />
+    </>
+  );
+
+  if (!now || !mode) {
     return (
       <div
         className="mx-auto flex w-full flex-col gap-4 p-3 sm:p-6"
         style={{ maxWidth: DASHBOARD_MAX_WIDTH_PX }}
       >
         <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
-        <div className="h-16 animate-pulse rounded-2xl border border-line bg-surface" />
-        <div className="h-28 animate-pulse rounded-2xl border border-line bg-surface" />
-        <div className="h-96 animate-pulse rounded-2xl border border-line bg-surface" />
+        {loadingBlocks}
+      </div>
+    );
+  }
+
+  // 読み込み中もヘッダーは残す(外すとモードスイッチの移動アニメーションが途切れる)
+  const header = (
+    <Header
+      now={now}
+      mode={mode}
+      isModeBusy={isLoading}
+      onScrollToNow={() => boardRef.current?.scrollToNow()}
+      onToggleMode={handleToggleMode}
+    />
+  );
+
+  if (isLoading) {
+    return (
+      <div
+        data-mode={mode}
+        className="mx-auto flex w-full flex-col gap-4 p-3 sm:p-6"
+        style={{ maxWidth: DASHBOARD_MAX_WIDTH_PX }}
+      >
+        {header}
+        {loadingBlocks}
       </div>
     );
   }
 
   return (
     <div
+      data-mode={mode}
       className="mx-auto flex w-full flex-col gap-4 p-3 sm:p-6"
       style={{ maxWidth: DASHBOARD_MAX_WIDTH_PX }}
     >
-      <Header now={now} onScrollToNow={() => boardRef.current?.scrollToNow()} />
+      {header}
       {errorMessage && (
         <div
           role="alert"

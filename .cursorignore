@@ -1,0 +1,19 @@
+# Environment variables
+.env
+.env.*
+
+# Private keys and credentials
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+
+# Database backups
+*backup*.json
+*.dump
+
+service-account.json
+backup.sql
+*.bak
+supabase/.temp/

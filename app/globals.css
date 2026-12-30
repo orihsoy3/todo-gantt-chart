@@ -28,8 +28,13 @@
   --success-soft: #ecfdf5;
   --warn: #dc2626;
   --now: #0284c7;
-  --unscheduled: #fffbeb;
+  --unscheduled: #eff5fc;
   --unscheduled-mark: #f59e0b;
+}
+
+/* 未割当ToDoの背景だけをモードで切り替える(凡例も同じトークンを参照) */
+[data-mode="off"] {
+  --unscheduled: #eff7f1;
 }
 
 @theme inline {

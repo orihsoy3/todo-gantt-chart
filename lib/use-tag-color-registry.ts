@@ -7,10 +7,19 @@ import type { Todo } from "./types";
 /**
  * タグに初めて出会った順番でパレットを巡回的に割り当て、以後は同じ色を保つ。
  * (ToDoが完了して一時的にそのタグが表示から消えても、色の再割り当ては起きない)
+ * resetKey が変わると割り当てを捨て、モード切替後の色が前モードに引きずられないようにする。
  */
-export function useTagColorRegistry(todos: Todo[]) {
+export function useTagColorRegistry(todos: Todo[], resetKey?: string) {
   const seenRef = useRef<Set<string>>(new Set());
   const [tagOrder, setTagOrder] = useState<string[]>([]);
+  const resetKeyRef = useRef(resetKey);
+
+  useEffect(() => {
+    if (resetKeyRef.current === resetKey) return;
+    resetKeyRef.current = resetKey;
+    seenRef.current = new Set();
+    setTagOrder([]);
+  }, [resetKey]);
 
   useEffect(() => {
     const newTags: string[] = [];
@@ -27,7 +36,7 @@ export function useTagColorRegistry(todos: Todo[]) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setTagOrder((prev) => [...prev, ...newTags]);
     }
-  }, [todos]);
+  }, [todos, resetKey]);
 
   const colorMap = useMemo(() => {
     const map = new Map<string, TagColor>();
