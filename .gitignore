@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ADS final presentation materials
+docs/explainer-slide.html
+docs/プレゼン原稿_TODOガントチャート.md
+docs/最終プレゼン260823.pptx
+docs/最終プレゼン260826.pptx
+movie/
